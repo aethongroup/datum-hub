@@ -363,6 +363,7 @@ function openProgram(p, url) {
     openBtn.dataset.url = url;
   } else {
     own.classList.add('hidden');
+    openBtn.classList.remove('hidden');
     frame.classList.remove('hidden');
     frame.title = p.name;
     frame.src = url;
