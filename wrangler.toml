@@ -1,0 +1,5 @@
+# The hub's web build is this repository's ui/ directory, deployed to the datum-hub Pages project.
+# Every file the page serves is in this tree, so the page that is live can always be read here.
+name = "datum-hub"
+pages_build_output_dir = "ui"
+compatibility_date = "2026-12-01"

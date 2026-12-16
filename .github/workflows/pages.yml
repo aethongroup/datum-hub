@@ -1,0 +1,56 @@
+name: hub web
+
+# The hub's page is deployed from this repository and from nowhere else. Every file it serves is in
+# ui/, so what is live can always be read here, and the deploy stamps the build it published and then
+# asks the edge to confirm it - a green workflow on its own is not evidence that the page changed.
+on:
+  push:
+    branches: [main]
+    tags: ['hub-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hub-web-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Stamp the build this page is
+        run: |
+          set -e
+          V=$(node -p "require('./package.json').version")
+          printf '{\n  "version": "%s",\n  "tag": "%s",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
+            "$V" "${GITHUB_REF_NAME}" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ui/build.json
+          cat ui/build.json
+
+      - name: Publish, then ask the edge what it serves
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: no Cloudflare API token in this repository's secrets." >&2; exit 1; }
+          npx --yes wrangler@3 pages project create datum-hub --production-branch=main 2>/dev/null || true
+          OUT=$(npx --yes wrangler@3 pages deploy ui --project-name=datum-hub --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
+          DEPLOY_URL=$(printf '%s\n' "$OUT" | grep -o 'https://[A-Za-z0-9.-]*\.pages\.dev' | tail -1)
+          [ -n "$DEPLOY_URL" ] || { echo "FAIL: wrangler returned no *.pages.dev URL." >&2; exit 1; }
+          HOST=${DEPLOY_URL#https://}
+          ALIAS="https://$(printf '%s' "$HOST" | sed 's/^[0-9a-f]\{8\}\.//')"
+          echo "deployed $DEPLOY_URL, project answers at $ALIAS"
+          CODE=$(curl -sS -o /tmp/hub.html -w '%{http_code}' "$ALIAS/" || true)
+          [ "$CODE" = "200" ] || { echo "FAIL: $ALIAS answered $CODE" >&2; exit 1; }
+          grep -qiE 'What are you on\?|choose' /tmp/hub.html || { echo "FAIL: $ALIAS answered 200 but not with the chooser" >&2; exit 1; }
+          STAMP=$(curl -sS --max-time 20 "$ALIAS/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          [ "$STAMP" = "$GITHUB_SHA" ] || { echo "FAIL: $ALIAS/build.json says commit '$STAMP', not this run's $GITHUB_SHA" >&2; exit 1; }
+          echo "PASS: $ALIAS serves build.json naming this run ($STAMP)"
+          echo "HUB_URL=$ALIAS" >> "$GITHUB_ENV"

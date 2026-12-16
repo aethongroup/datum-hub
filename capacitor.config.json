@@ -1,0 +1,21 @@
+{
+  "appId": "group.datum.hub",
+  "appName": "DATUM",
+  "webDir": "ui",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": true,
+      "backgroundColor": "#08090c"
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK",
+      "backgroundColor": "#08090c"
+    }
+  }
+}

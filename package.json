@@ -1,0 +1,69 @@
+{
+  "name": "datum-hub",
+  "productName": "DATUM",
+  "version": "1.0.0",
+  "description": "Every DATUM program in one program, at its newest live build.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "shot": "electron . --shot"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "@capacitor/cli": "^6.2.0"
+  },
+  "build": {
+    "appId": "group.datum.hub",
+    "productName": "DATUM",
+    "copyright": "DATUM Technology Group",
+    "files": [
+      "main.js",
+      "preload.js",
+      "webbar-preload.js",
+      "fleet.json",
+      "ui/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "synopsis": "Every DATUM program at its newest live build",
+      "maintainer": "DATUM Technology Group <team@datumhq.pages.dev>"
+    },
+    "deb": {
+      "compression": "gz"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "multiLanguageInstaller": true,
+      "artifactName": "DATUM-${version}-Setup.${ext}"
+    }
+  },
+  "author": {
+    "name": "DATUM Technology Group",
+    "email": "team@datumhq.pages.dev"
+  },
+  "homepage": "https://datumhq.pages.dev",
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/browser": "^6.0.4",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/screen-orientation": "^6.0.3",
+    "@capacitor/splash-screen": "^6.0.3",
+    "@capacitor/status-bar": "^6.0.2"
+  }
+}

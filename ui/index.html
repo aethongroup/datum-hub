@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<!-- Without this a phone lays the page out at a 980px default viewport and scales it down, so every
+     @media rule keyed to the real width - the single-column computer catalogue at 520px and below -
+     never matched, and a phone got a squeezed three-column grid instead of the one-column one. -->
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src https:" />
+<title>DATUM</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+
+  <section id="entry" class="screen">
+    <header class="bar">
+      <div class="brand"><span class="brand-word">DATUM</span></div>
+      <button id="lang" class="ghost" type="button">العربية</button>
+    </header>
+    <div class="entry-body">
+      <h1 id="entry-q">What are you on?</h1>
+      <div class="choices">
+        <button class="choice" id="pick-computer" type="button">
+          <svg viewBox="0 0 96 64" aria-hidden="true"><rect x="4" y="6" width="88" height="44" rx="5"/><path d="M32 58h32M48 50v8"/></svg>
+          <span class="choice-name" id="pick-computer-label">Computer</span>
+          <span class="choice-count" id="count-computer"></span>
+        </button>
+        <button class="choice" id="pick-mobile" type="button">
+          <svg viewBox="0 0 96 64" aria-hidden="true"><rect x="30" y="2" width="36" height="60" rx="6"/><path d="M44 54h8"/></svg>
+          <span class="choice-name" id="pick-mobile-label">Mobile</span>
+          <span class="choice-count" id="count-mobile"></span>
+        </button>
+      </div>
+      <p class="entry-foot" id="entry-foot">every program at its newest live build</p>
+    </div>
+  </section>
+
+  <section id="catalogue" class="screen hidden">
+    <header class="bar">
+      <button id="back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="back-label">Catalogue</span></button>
+      <div class="catalogue-title"><span id="side-label">Computer</span></div>
+      <div class="feed-state"><span id="feed-dot" class="dot"></span><span id="feed-text">reading the feed</span></div>
+      <button id="info" class="ghost" type="button"><span id="info-label">App info</span></button>
+    </header>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- What this program is: the version and build it is running, the package it installs as, and where
+       its catalogue comes from. Everything here is read at runtime, nothing is typed in. -->
+  <!-- A program runs inside the hub, under a bar the hub draws itself: the back control belongs to the
+       hub, so there is always a way out of a program, including inside the APK where there is no
+       browser bar at all. -->
+  <section id="viewer" class="screen hidden">
+    <header class="bar viewer-bar">
+      <button id="program-back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="program-back-label">Catalogue</span></button>
+      <div class="catalogue-title"><span id="program-name"></span></div>
+      <button id="program-open" class="ghost hidden" type="button"><span id="program-open-label">open it</span></button>
+    </header>
+    <div class="viewer-body" id="viewer-body">
+      <iframe id="program-frame" title="" src="about:blank"></iframe>
+      <div id="program-own" class="viewer-own hidden"></div>
+    </div>
+  </section>
+
+  <section id="appinfo" class="screen hidden">
+    <header class="bar">
+      <button id="info-back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="info-back-label">Catalogue</span></button>
+      <div class="catalogue-title"><span id="info-title">App info</span></div>
+    </header>
+    <div class="info-body" id="info-body"></div>
+  </section>
+
+</div>
+<script src="feed-core.js"></script>
+<script src="feed-web.js"></script>
+<script src="bridge-web.js"></script>
+<script src="bridge-android.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

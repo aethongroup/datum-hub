@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "updated": "2026-12-16",
+  "sources": [
+    "aethongroup/aethon-desktop",
+    "aethongroup/orion-os",
+    "aethongroup/redline-downloads",
+    "aethongroup/majlis-desktop"
+  ],
+  "note": "One line per company product. Two ways a product finds its builds: a dedicated repo (every release there is its own) or tag prefixes inside the shared fleet repo. Prefixes are explicit because the lanes drift (sentrix for IDENT, overdrive for REDLINE, omniverse for CORTEX, lucide for LUCID). A tag that matches nothing is reported, never dropped. Icons come from the product's own build or site; a product with no mark shows its name only, never a made-up initials badge.",
+  "hub": {
+    "version": "1.1.0",
+    "tag": "hub-v1.1.0",
+    "note": "The hub's own release. A deployed page overrides the version with the build.json it was stamped with at deploy time."
+  },
+  "noFrame": [
+    "eon"
+  ],
+  "noFrameNote": "EON refuses the hub's origin with a frame-ancestors rule set at the zone, not in any repository, so the hub opens it on its own page. PRISM, CORTEX and ORION were measured refusing on 2026-12-17 but their trees now allow the hub origin and they will run inside the hub once their deploys land.",
+  "products": [
+    {
+      "id": "ident",
+      "name": "IDENT",
+      "prefixes": [
+        "sentrix-",
+        "ident-"
+      ],
+      "site": true,
+      "web": null,
+      "icon": "https://sentrix.aethongroup.workers.dev/icon-192.png"
+    },
+    {
+      "id": "prism",
+      "name": "PRISM",
+      "prefixes": [
+        "prism-"
+      ],
+      "site": true,
+      "web": "https://prism-axd.pages.dev",
+      "icon": "https://prism-axd.pages.dev/icon-180.png"
+    },
+    {
+      "id": "lucid",
+      "name": "LUCID",
+      "prefixes": [
+        "lucid-",
+        "lucide-"
+      ],
+      "site": true,
+      "web": "https://lucid-aethon.pages.dev",
+      "icon": "https://lucid-aethon.pages.dev/icon-180.png"
+    },
+    {
+      "id": "eon",
+      "name": "EON",
+      "prefixes": [
+        "eon-"
+      ],
+      "site": true,
+      "web": "https://aethon-eon.pages.dev",
+      "icon": "https://aethon-eon.pages.dev/icon-192.png"
+    },
+    {
+      "id": "forge",
+      "name": "FORGE",
+      "prefixes": [
+        "forge-"
+      ],
+      "site": false,
+      "web": "https://aethonforge.pages.dev",
+      "icon": "https://aethonforge.pages.dev/icons/forge-180.png"
+    },
+    {
+      "id": "cortex",
+      "name": "CORTEX",
+      "prefixes": [
+        "cortex-",
+        "omniverse-"
+      ],
+      "site": false,
+      "web": "https://cortex-datum.pages.dev",
+      "icon": "https://cortex-datum.pages.dev/apple-touch-icon.png"
+    },
+    {
+      "id": "redline",
+      "name": "REDLINE",
+      "site": true,
+      "web": "https://redline-monitor.pages.dev",
+      "icon": "https://redline-monitor.pages.dev/icons/icon-180.png",
+      "repo": "aethongroup/redline-downloads"
+    },
+    {
+      "id": "orion",
+      "name": "ORION",
+      "prefixes": [
+        "orion-"
+      ],
+      "site": false,
+      "web": "https://orion-2t5.pages.dev",
+      "icon": "https://orion-2t5.pages.dev/icon-256.png"
+    },
+    {
+      "id": "ferry",
+      "name": "FERRY",
+      "prefixes": [
+        "ferry-"
+      ],
+      "site": true,
+      "web": null,
+      "icon": "assets/icons/ferry.png"
+    },
+    {
+      "id": "nur",
+      "name": "NUR",
+      "prefixes": [
+        "nur-"
+      ],
+      "site": false,
+      "web": "https://nur-bpc.pages.dev",
+      "icon": "https://nur-bpc.pages.dev/icons/apple-touch-icon-180.png"
+    },
+    {
+      "id": "majlis",
+      "name": "MAJLIS",
+      "site": false,
+      "web": "https://majlisrooms.pages.dev",
+      "icon": "https://majlisrooms.pages.dev/icons/icon-192.png",
+      "repo": "aethongroup/majlis-desktop"
+    },
+    {
+      "id": "stash",
+      "name": "STASH",
+      "prefixes": [
+        "stash-"
+      ],
+      "site": false,
+      "web": null,
+      "icon": "assets/icons/stash.png"
+    },
+    {
+      "id": "kelmo",
+      "name": "KELMO",
+      "prefixes": [
+        "kelmo-"
+      ],
+      "site": false,
+      "web": "https://kelmo.pages.dev",
+      "icon": null
+    },
+    {
+      "id": "astra",
+      "name": "ASTRA",
+      "prefixes": [
+        "astra-"
+      ],
+      "site": false,
+      "web": "https://astra-0705b83f.pages.dev",
+      "icon": "https://astra-0705b83f.pages.dev/icon-192.png"
+    }
+  ],
+  "notInHub": [
+    {
+      "prefixes": [
+        "alhayat-",
+        "almahdy-"
+      ],
+      "label": "Al-Hayat, Al-Mahdi",
+      "reason": "not company products; he said they never go inside the system"
+    }
+  ],
+  "infraPatterns": [
+    "^setup-kit",
+    "^ci-build",
+    "^packs-",
+    "-payload",
+    "^untagged",
+    "-channel$",
+    "-test-",
+    "^hub-"
+  ]
+}
