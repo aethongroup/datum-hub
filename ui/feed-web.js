@@ -2,7 +2,10 @@
 // both read the same registry and the same releases, work the builds out with the same feed-core,
 // and keep the last good answer for when the network is not there.
 (function (root) {
-  var REGISTRY_URL = 'https://raw.githubusercontent.com/aethongroup/aethon-desktop/main/datum-hub/fleet.json';
+  // The registry is this repository's own fleet.json, served from the same place the page is built
+  // from. It used to point into aethon-desktop/datum-hub, which put the page's catalogue in a tree the
+  // page was not deployed from - the drift this repository exists to end.
+  var REGISTRY_URL = 'https://raw.githubusercontent.com/aethongroup/datum-hub/main/fleet.json';
   var API = 'https://api.github.com/repos';
   var MAX_PAGES = 6;
   var MEM_TTL = 60 * 1000;

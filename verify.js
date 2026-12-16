@@ -1,0 +1,25 @@
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Mobile Safari/537.36';
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ width: 389, height: 844, show: false, backgroundColor: '#08090c' });
+  win.webContents.setUserAgent(ANDROID);
+  await win.webContents.session.clearCache();
+  await win.loadURL('http://127.0.0.1:8799/index.html?v=' + Date.now());
+  await wait(12000);
+  await win.webContents.executeJavaScript("document.getElementById('pick-mobile').click()");
+  await wait(3000);
+  fs.writeFileSync('/downloads/r1-catalogue.png', (await win.webContents.capturePage()).toPNG());
+  await win.webContents.executeJavaScript(`[...document.querySelectorAll('#grid button[data-act=web]')].find(x => x.dataset.id === 'lucid').click()`);
+  await wait(9000);
+  console.log('VIEWER ' + JSON.stringify(await win.webContents.executeJavaScript(`({ bar: !!document.querySelector('#viewer .bar'), back: document.getElementById('program-back').textContent.trim(), openBtn: !document.getElementById('program-open').classList.contains('hidden'), openLabel: document.getElementById('program-open').textContent.trim(), frame: document.getElementById('program-frame').src })`)));
+  fs.writeFileSync('/downloads/r2-program.png', (await win.webContents.capturePage()).toPNG());
+  await win.webContents.executeJavaScript("document.getElementById('program-back').click()");
+  await wait(1200);
+  await win.webContents.executeJavaScript("document.getElementById('info').click()");
+  await wait(2200);
+  console.log('INFO ' + JSON.stringify(await win.webContents.executeJavaScript(`({ visible: !document.getElementById('appinfo').classList.contains('hidden'), text: document.getElementById('info-body').textContent.replace(/\\s+/g,' ').slice(0,220) })`)));
+  fs.writeFileSync('/downloads/r3-appinfo.png', (await win.webContents.capturePage()).toPNG());
+  app.quit();
+});
