@@ -97,7 +97,25 @@ body[data-side="mobile"] .ver{font-size:13px}
   display:flex;flex-direction:column;gap:10px;min-height:150px;
 }
 .card-head{display:flex;align-items:center;gap:12px}
-.icon{width:34px;height:34px;object-fit:contain;filter:saturate(1.05)}
+/* One treatment for every card, because the marks arrive in three shapes: a full-bleed dark square
+   (IDENT, LUCID), a bare mark on nothing (PRISM, EON), and a coloured rounded tile (MAJLIS). Drawn bare
+   they read as three unfinished styles in one column. Every mark now sits on the same well - the darkest
+   surface in the catalogue, which is also exactly the colour the two dark squares are painted, so those
+   stop reading as a square pasted onto the card and start reading as the same tile as everything else.
+   Each product keeps its own colour and shape inside it. */
+.icon{
+  width:34px;height:34px;object-fit:contain;filter:saturate(1.05);
+  padding:4px;background:#06070d;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)
+}
+/* The mark is inset inside the well rather than filling it: MAJLIS's icon is a green tile that reached the
+   well's edge, so its ring vanished and it read as a fourth treatment. Inset, the green is the mark's own
+   colour sitting inside the same well as every other product. */
+/* Width is the only thing that changes when a download has no neighbour: the label keeps the same left
+   padding and stays left-aligned, because a control whose text jumps from left to centred is the same
+   control drawn two ways. */
+body[data-side="mobile"] .actions > .btn.sub:only-child{
+  flex:1;justify-content:flex-start;text-align:left;display:inline-flex;align-items:center
+}
 .monogram{
   width:34px;height:34px;display:flex;align-items:center;justify-content:center;
   font-size:13px;font-weight:700;color:#c9d2e2;letter-spacing:.06em
@@ -243,7 +261,9 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
 }
 .btn{
   background:linear-gradient(135deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%));
-  color:var(--ink-on-accent);border:0;border-radius:16px;font-weight:800;
+  /* A transparent border so the primary and the quiet control are the same height: the quiet one's 1px
+     border made it 44px against the primary's 42px, which is two controls pretending to be one. */
+  color:var(--ink-on-accent);border:1px solid transparent;border-radius:16px;font-weight:800;
   box-shadow:0 8px 20px hsl(var(--h) 65% 38% / .45);
   transition:transform .09s ease,box-shadow .09s ease,background .09s ease;
 }

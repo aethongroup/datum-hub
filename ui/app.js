@@ -318,7 +318,20 @@ function actionsFor(p, side) {
       // The version line above is the phone build's. This button is not, so it says so - but only when there
       // is a phone build to be confused with: on a program with no phone build the line already says
       // "Computer build", and repeating it on the button would be one fact twice on one card.
-      if (pb) parts.push(get(here, `${L.download} ${pb.version}${mb ? ' · ' + L.forThisComputer : ''}`, !p.web));
+      //
+      // Where two builds share the card, the button carries its own date as well. Without it the smaller
+      // number sat under the bigger one with nothing saying it was a separate release, and the card read as
+      // a download that was out of date (measured 2026-12-17: IDENT 2.2.64 dated 12-17 over 2.2.55 with no
+      // date). The date is the feed's own fact about that build, so it says which release this is without
+      // claiming which is newer - EON and REDLINE publish the computer build ahead of the phone one.
+      if (pb) {
+        const own = mb ? fmtDate(pb.published_at) : '';
+        // Quiet whether or not an Open sits beside it. The same control dressed two ways on one catalogue is
+        // two controls to the eye: with a neighbour it was flat and 44px, alone it was glowing and 42px, and
+        // the card with no neighbour looked like a different page. Where it is the only control it still
+        // fills the row, which is width and nothing else.
+        parts.push(get(here, `${L.download} ${pb.version}${own ? ' · ' + own : ''}${mb ? ' · ' + L.forThisComputer : ''}`, false));
+      }
       if (p.web) parts.push(open);
       return parts.join(' ');
     }

@@ -55,11 +55,11 @@ const feedWith = (hub, products) => {
 const withBoth = {
   id: 'ident', name: 'IDENT', web: null, site: true, frameable: true,
   builds: {
-    linux: { platform: 'linux', version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.15.AppImage', url: APPIMAGE },
-    android: { platform: 'android', version: '1.1.17', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.17.apk', url: 'https://example.invalid/x.apk' },
+    linux: { platform: 'linux', version: '1.1.15', published_at: '2026-12-15T16:55:04Z', asset: 'DATUM-1.1.15.AppImage', url: APPIMAGE },
+    android: { platform: 'android', version: '1.1.17', published_at: '2026-12-17T15:56:00Z', asset: 'DATUM-1.1.17.apk', url: 'https://example.invalid/x.apk' },
   },
-  desktop: { platform: 'linux', version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.15.AppImage', url: APPIMAGE },
-  mobile: { platform: 'android', version: '1.1.17', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.17.apk', url: 'https://example.invalid/x.apk' },
+  desktop: { platform: 'linux', version: '1.1.15', published_at: '2026-12-15T16:55:04Z', asset: 'DATUM-1.1.15.AppImage', url: APPIMAGE },
+  mobile: { platform: 'android', version: '1.1.17', published_at: '2026-12-17T15:56:00Z', asset: 'DATUM-1.1.17.apk', url: 'https://example.invalid/x.apk' },
 };
 const phoneOnly = {
   id: 'astra', name: 'ASTRA', web: null, site: false, frameable: true,
@@ -83,9 +83,20 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KH
   const html = ctx.actionsFor(withBoth, 'mobile');
   assert.match(html, /data-act="download" data-id="ident" data-plat="linux"/, 'got: ' + html);
   assert.doesNotMatch(html, /data-act="install"/, 'a computer cannot install an APK, so no Install control here');
-  assert.equal(plain(html), 'download 1.1.15 · build for this computer',
-    'the button says which computer it is for, because the version line above it is the phone build');
+  assert.equal(plain(html), 'download 1.1.15 · 2026-12-15 · build for this computer',
+    'the button carries its own version, its own date and which computer it is for: the line above is the phone build, published 12-17');
   console.log('computer, mobile side, both builds:', plain(html));
+}
+
+// 1b. The date is the feed's fact, not an assumption: a feed without one leaves no stray separator.
+{
+  const ctx = boot(LINUX, 0);
+  const noDate = JSON.parse(JSON.stringify(withBoth));
+  delete noDate.builds.linux.published_at; delete noDate.desktop.published_at;
+  vm.runInContext(`S.feed = ${feedWith({ newest: '1.1.15', files: hubFiles }, [noDate, phoneOnly])}`, ctx);
+  const html = ctx.actionsFor(noDate, 'mobile');
+  assert.equal(plain(html), 'download 1.1.15 · build for this computer', 'got: ' + plain(html));
+  console.log('computer, mobile side, no published date:', plain(html));
 }
 
 // 2. On a computer, a program with only a phone build is named as a phone build, with no dead button.

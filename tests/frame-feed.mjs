@@ -11,14 +11,16 @@ import path from 'node:path';
 const APPIMAGE = 'https://github.com/aethongroup/aethon-desktop/releases/download/hub-v1.1.15/DATUM-1.1.15.AppImage';
 const APK = 'https://github.com/aethongroup/aethon-desktop/releases/download/hub-v1.1.15/DATUM-1.1.15.apk';
 const DEB = 'https://github.com/aethongroup/aethon-desktop/releases/download/hub-v1.1.15/datum-hub_1.1.15_amd64.deb';
-const build = (platform, asset, url) => ({ platform, version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset, url });
+const build = (platform, asset, url) => ({ platform, version: '1.1.15', published_at: '2026-12-15T16:55:04Z', asset, url });
 
 const linux = build('linux', 'DATUM-1.1.15.AppImage', APPIMAGE);
 // The two builds carry DIFFERENT numbers on purpose. A fixture where the phone build and the computer build
 // agree cannot show that labelling them disambiguates anything, because there is nothing to disambiguate -
 // and a test that passes on data where the bug is invisible is the same defect as a check that cannot fail.
 // The live data this mirrors is IDENT at 2.2.62 on the phone against 2.2.55 on the computer.
-const android = { ...build('android', 'DATUM-1.1.17.apk', APK), version: '1.1.17' };
+// Its date differs too: two builds published the same day would hide the second half of the same defect,
+// which was a number with a date above a number without one.
+const android = { ...build('android', 'DATUM-1.1.17.apk', APK), version: '1.1.17', published_at: '2026-12-17T15:56:00Z' };
 
 // One product per shape the cards have to draw: a computer build, a phone build, both, and a draft.
 export const fixture = {
@@ -35,14 +37,23 @@ export const fixture = {
     release: 'published'
   },
   products: [
-    { id: 'ident', name: 'IDENT', site: true, web: 'https://ident-web.pages.dev', icon: null, frameable: true,
-      builds: { linux, android }, desktop: linux, mobile: android, newest: linux },
-    { id: 'prism', name: 'PRISM', site: true, web: 'https://prism-axd.pages.dev', icon: null, frameable: true,
+    { id: 'ident', name: 'IDENT', site: true, web: 'https://ident-web.pages.dev', icon: 'https://sentrix.aethongroup.workers.dev/icon-192.png', frameable: true,
+      builds: { linux, android }, desktop: linux, mobile: android, newest: android },
+    { id: 'prism', name: 'PRISM', site: true, web: 'https://prism-axd.pages.dev', icon: 'https://prism-axd.pages.dev/icon-180.png', frameable: true,
       builds: { linux }, desktop: linux, mobile: null, newest: linux },
     { id: 'astra', name: 'ASTRA', site: false, web: null, icon: null, frameable: true,
       builds: { android }, desktop: null, mobile: android, newest: android },
     { id: 'kelmo', name: 'KELMO', site: true, web: 'https://kelmo.pages.dev', icon: null, frameable: true,
-      builds: { android }, desktop: null, mobile: android, newest: android }
+      builds: { android }, desktop: null, mobile: android, newest: android },
+    // A computer-only program whose mark is a coloured rounded tile rather than a full-bleed square or a bare
+    // mark. The three shapes are why the cards had three icon treatments; this one is in the fixture so a
+    // frame shows all three side by side.
+    { id: 'majlis', name: 'MAJLIS', site: true, web: 'https://majlisrooms.pages.dev', icon: 'https://majlisrooms.pages.dev/icons/icon-192.png', frameable: true,
+      builds: { linux }, desktop: linux, mobile: null, newest: linux },
+    // A computer build and nothing else: no phone build to name, no web build to open, so the card has one
+    // control and no neighbour. It is a shape rather than ORION's live state, which also has a web build.
+    { id: 'orion', name: 'ORION', site: true, web: null, icon: 'https://orion-2t5.pages.dev/icon-256.png', frameable: true,
+      builds: { linux }, desktop: linux, mobile: null, newest: linux }
   ]
 };
 
