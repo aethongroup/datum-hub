@@ -127,3 +127,39 @@ if (!manifest.includes('android.permission.INTERNET')) {
 fs.writeFileSync(manifestPath, manifest);
 
 console.log(`android-apply: ${version} (versionCode ${code}), icon, full-screen theme and signing config applied`);
+
+// 4. Ask Google's mirror of Maven Central before Central itself.
+//
+// Maven Central rate-limits this runner: on 2026-12-17 run 50018925864's android leg answered 429 for
+// kotlin-stdlib-jdk8, jsr305, javawriter and commons-codec on four attempts spread over seven minutes, and
+// the two runs before it died the same way. A 429 is the registry refusing this address, not a dependency
+// the tree cannot reach, and retrying the same host is what we already proved does not help. Google
+// publishes a mirror of Central; asking it first costs nothing when it answers and removes the single point
+// that has stopped every hub phone build today. mavenCentral() stays as the fallback.
+const settingsPath = path.join(root, 'settings.gradle');
+if (fs.existsSync(settingsPath)) {
+  let settings = fs.readFileSync(settingsPath, 'utf8');
+  const mirror = "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }";
+  if (!settings.includes('maven-central.storage-download.googleapis.com')) {
+    // Insert once, ahead of the first mavenCentral() in dependencyResolutionManagement, and once in the
+    // buildscript block of the root build file if that is where repositories are declared.
+    if (/mavenCentral\(\)/.test(settings)) {
+      settings = settings.replace(/mavenCentral\(\)/, mirror + '\n            mavenCentral()');
+      fs.writeFileSync(settingsPath, settings);
+      console.log('android-apply: settings.gradle asks the Maven Central mirror first');
+    } else {
+      console.log('android-apply: settings.gradle names no mavenCentral(), so no mirror was added there');
+    }
+  }
+  const rootGradle = path.join(root, 'build.gradle');
+  if (fs.existsSync(rootGradle)) {
+    let rg = fs.readFileSync(rootGradle, 'utf8');
+    if (/mavenCentral\(\)/.test(rg) && !rg.includes('maven-central.storage-download.googleapis.com')) {
+      rg = rg.replace(/mavenCentral\(\)/, mirror + '\n        mavenCentral()');
+      fs.writeFileSync(rootGradle, rg);
+      console.log('android-apply: build.gradle asks the Maven Central mirror first');
+    }
+  }
+} else {
+  console.log('android-apply: no settings.gradle, so the mirror was not added');
+}
