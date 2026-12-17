@@ -36,32 +36,29 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Stamp the build this page is
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Carry the published version document forward
         run: |
           set -e
-          V=$(node -p "require('./package.json').version")
-          # A page may only claim a version a person can actually get. When the run was not triggered by
-          # a release tag, or the release for that tag is not published yet - a red android leg leaves
-          # exactly that state - the stamp says so instead of naming a version nobody can install.
-          TAG="$GITHUB_REF_NAME"
-          PUBLISHED=no
-          if printf '%s' "$TAG" | grep -qE '^hub-v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            if curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-                 "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
-              PUBLISHED=yes
-            fi
+          # This workflow no longer decides which version the page names. The release lane
+          # (aethon-desktop/datum-hub.yml) owns that document, because it is the only lane that knows the
+          # version at the moment the version exists. Two lanes stamping one document is how the page and
+          # the route drifted apart on 2026-12-17: the page named 1.1.10 at 10:52:13Z, two and a half
+          # minutes before that release existed, while the route still answered 1.1.9.
+          #
+          # So this step copies the document the owner last published. A push that only changes ui/ then
+          # still ships a page that says what the route serves, and this lane cannot invent a version.
+          # Cache-busted on purpose. Measured 2026-12-17 11:09Z: the download service answers
+          # "cache-control: public, max-age=60" on its document paths, so an edge can hand this job a
+          # copy up to a minute old and the headers do not say so. The site lane was served a stale
+          # document after the feed had regenerated, which is why every read here carries ?cb=<epoch>.
+          LIVE="${HUB_LIVE:-https://datum-hub-4o8.pages.dev/build.json}"
+          if ! curl -fsS --max-time 20 "$LIVE?cb=$(date +%s)-$RANDOM" -o ui/build.json; then
+            echo "FAIL: could not read the published version document at $LIVE, so this page would ship without one." >&2
+            echo "FAIL: nothing was published. The document is written by the release lane (aethon-desktop/datum-hub.yml)." >&2
+            exit 1
           fi
-          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          if [ "$PUBLISHED" = yes ]; then
-            printf '{\n  "version": "%s",\n  "tag": "%s",\n  "release": "published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$TAG" "$GITHUB_SHA" "$NOW" > ui/build.json
-          else
-            printf '{\n  "version": "%s",\n  "tag": null,\n  "release": "not published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$GITHUB_SHA" "$NOW" > ui/build.json
-            echo "NOTE: no published release for '${TAG}', so the page will not claim a version nobody can install." >&2
-          fi
+          jq -e . ui/build.json >/dev/null
+          echo "carried forward the document the release lane published:" >&2
           cat ui/build.json
 
       - name: Publish, then ask the edge what it serves
