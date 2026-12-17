@@ -35,6 +35,8 @@ const T = {
     what: 'what it is', whatText: 'every DATUM program at its newest live build, in one program',
     programsCount: 'programs', withWeb: 'with a live web build', withPhone: 'with a phone build', withDesktop: 'with a computer build',
     unknown: 'not readable here', couldNotRead: 'could not read', didNotAnswer: 'did not answer',
+    lastRead: t => 'last read ' + t + ', could not refresh',
+    staleFeed: t => 'this is what the hub last read, at ' + t + ', and it could not refresh',
     more: n => 'and ' + n + ' more', credits: 'made by', opens: 'opens',
     upChecking: 'checking for a newer build', upDownloading: 'downloading', upUpdateNow: 'update now',
     upRestarting: 'restarting into', upCurrent: 'this is the newest build',
@@ -83,6 +85,8 @@ const T = {
     what: 'بيعمل ايه', whatText: 'كل برامج DATUM بآخر نسخة لايف، في برنامج واحد',
     programsCount: 'برنامج', withWeb: 'لهم نسخة ويب لايف', withPhone: 'لهم نسخة موبايل', withDesktop: 'لهم نسخة كمبيوتر',
     unknown: 'مش مقروء من هنا', couldNotRead: 'مش قادر يقرا', didNotAnswer: 'مردّش',
+    lastRead: t => 'آخر قراءة ' + t + '، ومش قادر يحدّث',
+    staleFeed: t => 'دا آخر حاجة الهب قراها الساعة ' + t + '، ومش قادر يحدّث',
     more: n => 'و' + n + ' كمان', credits: 'من', opens: 'بيفتح',
     upChecking: 'بيدور على نسخة أحدث', upDownloading: 'بينزّل', upUpdateNow: 'حدّث دلوقتي',
     upRestarting: 'بيعيد التشغيل على', upCurrent: 'دي أحدث نسخة',
@@ -318,7 +322,8 @@ function renderCatalogue() {
   if (note) {
     const off = typeof navigator !== 'undefined' && navigator.onLine === false;
     const short = !off && feedIncomplete();
-    const text = off ? L.offline : (short ? L.feedUnread : '');
+    const oldFeed = S.feed && S.feed.staleAt ? L.staleFeed(fmtTime(S.feed.staleAt)) : '';
+    const text = off ? L.offline : (oldFeed || (short ? L.feedUnread : ''));
     note.textContent = text;
     note.classList.toggle('hidden', !text);
   }
@@ -378,6 +383,14 @@ function unreadNote(errs) {
   parts.push(why || L.didNotAnswer);
   if (list.length > 1) parts.push(L.more(list.length - 1));
   return parts.join(' \u00b7 ');
+}
+
+// A number is only useful with the time it was read. When a source answered from this machine's disk
+// instead of the network, the count is real but it is old, and the row says both.
+function staleNote(feed) {
+  const L = t();
+  if (!feed || !feed.staleAt) return null;
+  return L.lastRead(fmtTime(feed.staleAt));
 }
 
 // ---- The updater, said in words. The shell's own updater reports; this panel is where a person sees
@@ -506,12 +519,13 @@ async function showInfo() {
     // leaves those two unmeasured - the count over them cannot be read, and 0 is not the answer. The
     // web count comes from the registry, which did answer, so it stays a count.
     const unread = unreadNote(S.feed.errors);
-    rows.push(infoRow(L.programsCount, String(products.length)));
-    rows.push(infoRow(L.withWeb, String(products.filter(x => x.web).length)));
+    const old = staleNote(S.feed);
+    rows.push(infoRow(L.programsCount, String(products.length), old));
+    rows.push(infoRow(L.withWeb, String(products.filter(x => x.web).length), old));
     rows.push(unread ? infoRow(L.withPhone, L.couldNotRead, unread)
-      : infoRow(L.withPhone, String(products.filter(x => x.mobile).length)));
+      : infoRow(L.withPhone, String(products.filter(x => x.mobile).length), old));
     rows.push(unread ? infoRow(L.withDesktop, L.couldNotRead, unread)
-      : infoRow(L.withDesktop, String(products.filter(x => x.desktop).length)));
+      : infoRow(L.withDesktop, String(products.filter(x => x.desktop).length), old));
     rows.push(infoRow(L.registry, S.feed.registryFrom === 'remote' ? L.remote : L.bundled, `${L.ready} ${fmtTime(S.feed.fetchedAt)}`));
   } else if (S.error) {
     // No feed at all: every one of these is unread, not zero. The reason goes on the first row.

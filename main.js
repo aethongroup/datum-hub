@@ -19,6 +19,9 @@ let rateNote = null;
 
 const statePath = () => path.join(app.getPath('userData'), 'hub-state.json');
 const cachePath = () => path.join(app.getPath('userData'), 'feed-http-cache.json');
+// The last complete read, kept on disk: the day the network is not there, this is the truest
+// thing the machine knows, and it carries the time it was taken.
+const lastGoodPath = () => path.join(app.getPath('userData'), 'feed-last-good.json');
 
 function readState() {
   try { return JSON.parse(fs.readFileSync(statePath(), 'utf8')); } catch { return { installed: {} }; }
@@ -32,6 +35,16 @@ function bundledRegistry() {
 function loadHttpCache() {
   if (httpCache) return httpCache;
   try { httpCache = JSON.parse(fs.readFileSync(cachePath(), 'utf8')); } catch { httpCache = {}; }
+  // Bodies cached before the hub kept a time per read carry none. The cache file's own last write is
+  // when those bodies were last refreshed, so that is the age they get - an entry with no time at all
+  // would put the bare number back on the panel, which is the thing this change exists to stop.
+  let fallbackAt = null;
+  try { fallbackAt = Math.round(fs.statSync(cachePath()).mtimeMs) || null; } catch (e) { fallbackAt = null; }
+  if (fallbackAt) {
+    for (const k of Object.keys(httpCache)) {
+      if (httpCache[k] && !httpCache[k].at) httpCache[k].at = fallbackAt;
+    }
+  }
   return httpCache;
 }
 function saveHttpCache() {
@@ -40,7 +53,13 @@ function saveHttpCache() {
 
 // Conditional requests: a 304 is not charged against GitHub's hourly limit, so the
 // hub can refresh on every open without burning the quota.
-async function getJson(url) {
+//
+// The same request, but it also says whether the answer came off this machine's disk rather than the
+// wire. A cached body served after a refusal is a real reading of a real feed - it is just older than
+// now, and the panel has to be able to say how old. Without this the hub printed a bare number after
+// a 403, which reads as "this is what is true now" (measured 2026-12-17: phone 10 / computer 9 with
+// no date beside them, while GitHub refused every request this machine made).
+async function getJsonMeta(url) {
   const cache = loadHttpCache();
   const hit = cache[url];
   const headers = { 'User-Agent': 'datum-hub', Accept: 'application/vnd.github+json' };
@@ -48,14 +67,18 @@ async function getJson(url) {
   const res = await fetch(url, { headers });
   const remaining = res.headers.get('x-ratelimit-remaining');
   if (remaining != null) rateNote = Number(remaining);
-  if (res.status === 304 && hit) return hit.body;
-  if ((res.status === 403 || res.status === 429) && hit) return hit.body;
+  if (res.status === 304 && hit) return { body: hit.body, at: hit.at || null, stale: false };
+  if ((res.status === 403 || res.status === 429) && hit) {
+    return { body: hit.body, at: hit.at || null, stale: true, why: 'HTTP ' + res.status };
+  }
   if (!res.ok) throw new Error('HTTP ' + res.status + ' from ' + url);
   const body = await res.json();
-  cache[url] = { etag: res.headers.get('etag'), body };
+  cache[url] = { etag: res.headers.get('etag'), body, at: Date.now() };
   httpCache = cache; saveHttpCache();
-  return body;
+  return { body, at: Date.now(), stale: false };
 }
+
+async function getJson(url) { return (await getJsonMeta(url)).body; }
 
 const platformOf = FeedCore.platformOf;
 const versionOf = FeedCore.versionOf;
@@ -72,13 +95,16 @@ async function loadFeed(force) {
   if (!force && feedCache && Date.now() - feedCache.at < MEM_TTL) return feedCache.data;
   const { registry, from } = await loadRegistry();
   const errors = [];
+  const stale = [];
   const byRepo = {};
   for (const repo of registry.sources || []) {
     const list = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
-      let data;
-      try { data = await getJson(`${API}/${repo}/releases?per_page=100&page=${page}`); }
+      let got;
+      try { got = await getJsonMeta(`${API}/${repo}/releases?per_page=100&page=${page}`); }
       catch (e) { errors.push({ source: repo, message: String(e.message || e) }); break; }
+      const data = got.body;
+      if (got.stale) stale.push({ source: repo, at: got.at, why: got.why });
       if (!Array.isArray(data) || data.length === 0) break;
       for (const r of data) list.push({ ...r, repo });
       if (data.length < 100) break;
@@ -96,12 +122,36 @@ async function loadFeed(force) {
   const hubNewest = all.filter(r => String(r.tag_name || '').startsWith('hub-'))
     .sort((a, b) => ((a.published_at || '') < (b.published_at || '') ? 1 : -1))[0] || null;
 
+  // A count is only as current as the oldest source behind it, so that is the time to show.
+  let staleAt = null;
+  for (const s of stale) if (s.at && (!staleAt || s.at < staleAt)) staleAt = s.at;
+
   const data = {
-    products, unplaced, excluded, errors, registryFrom: from,
+    products, unplaced, excluded, errors, stale, registryFrom: from,
     fetchedAt: new Date().toISOString(),
+    staleAt: staleAt ? new Date(staleAt).toISOString() : null,
     remaining: rateNote,
     hub: { version: app.getVersion(), newest: hubNewest ? versionOf(hubNewest) : null, tag: hubNewest ? hubNewest.tag_name : null }
   };
+  // A complete, fresh read is the one worth keeping for a day the network is not there.
+  if (!errors.length && !stale.length) {
+    try {
+      fs.mkdirSync(path.dirname(lastGoodPath()), { recursive: true });
+      fs.writeFileSync(lastGoodPath(), JSON.stringify({ at: data.fetchedAt, data }));
+    } catch (e) { /* keeping it is best effort; the feed still works without it */ }
+  }
+  // Nothing could be read and nothing is on disk from this session: the last complete read is still
+  // the truest thing this machine knows, and it goes out with the time it was taken.
+  if (errors.length && !products.some(p => p.newest)) {
+    try {
+      const lg = JSON.parse(fs.readFileSync(lastGoodPath(), 'utf8'));
+      if (lg && lg.data) {
+        const kept = { ...lg.data, errors, stale: [], staleAt: lg.at || null };
+        feedCache = { at: Date.now(), data: kept };
+        return kept;
+      }
+    } catch (e) { /* nothing kept: the panel will say it could not read */ }
+  }
   feedCache = { at: Date.now(), data };
   return data;
 }
