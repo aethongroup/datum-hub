@@ -251,7 +251,17 @@ async function applyUpdate({app, info, getWindow}) {
     if (!want || want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
     send(100);
     if (process.platform === 'win32') {
-      spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
+      /* /S, AND NOBODY WAITS. This path - the one the app takes on its own, without a press - still
+       * spawned the installer with an EMPTY argv while the renderer's path in main.js had been given /S on
+       * 2026-12-17. An NSIS installer with no /S opens its wizard, so on a runner with nobody to click the
+       * 1.1.15 -> 1.1.16 proof read: start 14:55:16, offer 14:55:25, handoff 14:55:27, then nothing, with
+       * the installer still alive at cleanup ten minutes later and the version on disk unchanged. The two
+       * handoffs are one behaviour, so the shape lives here and in main.js together: /S, detached, unref'd,
+       * and this process quits on its own timer. Nothing inside the app that must exit waits for the
+       * installer that is replacing it - an updater that waits for its own replacement is a gate that
+       * cannot pass. What proves the update is the version on disk afterwards (tools/installed-version.mjs
+       * reads it out of the installed artifact), not a line in this log. */
+      spawn(dest, ['/S'], {detached: true, stdio: 'ignore'}).unref();
       setTimeout(() => app.quit(), 1200);
       return {ok: true, restarting: true};
     }

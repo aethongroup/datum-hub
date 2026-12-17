@@ -219,21 +219,17 @@ async function installBuild(evt, productId, platform) {
      * would need /D, and /D's quoting differs between electron-builder 26.12.0 and earlier, so the flag we do
      * not need is the flag that cannot be parsed two ways. The exit code is waited for, and success is only
      * reported when the installed version on disk actually reads the new one. */
-    const code = await new Promise(resolve => {
-      const child = spawn(file, ['/S'], { stdio: 'ignore' });
-      child.on('error', () => resolve(-1));
-      child.on('exit', c => resolve(c === null ? -1 : c));
-    });
-    const installedNow = (() => {
-      try { return require(path.join(path.dirname(app.getPath('exe')), 'resources', 'app', 'package.json')).version; }
-      catch { return ''; }
-    })();
-    if (code !== 0 || (installedNow && installedNow !== b.version)) {
-      return { ok: false, installed: false, version: b.version, path: file, code,
-               note: 'installer exited ' + code + ' and the installed version reads ' + (installedNow || '<unreadable>') + ', so this update did not land' };
-    }
+    /* /S, DETACHED, AND NO WAIT. The 2026-12-17 fix made two changes at once and only one was needed: /S
+     * removed the wizard, and the await deadlocked the update. An NSIS installer run over a running copy of
+     * the app it is replacing waits for that copy to close, so an app that awaits the installer's exit waits
+     * for a process that is waiting for it - each holding the door. The app cannot be the one holding it:
+     * the app quitting is what the installer is waiting for. So the handoff starts the installer and lets
+     * this process go. The landing is proved afterwards by reading the version out of the installed artifact
+     * (tools/installed-version.mjs), which is the only statement about the file that is worth anything. */
+    spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
     setTimeout(() => app.quit(), 1200);
-    return { ok: true, installed: true, version: b.version, path: file, code, note: 'installer exited 0 and the installed version reads ' + (installedNow || '<unreadable>') };
+    return { ok: true, installed: false, manual: true, version: b.version, path: file,
+             note: 'installer started with /S; the hub is quitting so it can replace these files' };
   }
   const p = feed.products.find(x => x.id === productId);
   if (!p) throw new Error('unknown product ' + productId);
