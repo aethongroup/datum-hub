@@ -76,7 +76,8 @@ const cases = [];
 console.log('platform  product  version line                                            controls');
 for (const [platform, id, state] of cases) {
   const ctx = boot();
-  const live = platform === 'windows' ? '2.2.55' : '2.2.64';
+  const live = answers[platform].live[id];
+  if (!live) throw new Error('no live version for ' + platform + ' ' + id + ' in answers.json');
   const p = feedProduct(id, live);
   // S is the page's own state, so it is set inside the context rather than shadowed from outside.
   vm.runInContext(`S.feed = ${JSON.stringify({ products: [p], hub: {} })};
@@ -98,15 +99,43 @@ for (const [platform, id, state] of cases) {
                      S.side = 'computer'; S.lang = 'en'; S.busy = {};`, ctx);
     return { line: plain(ctx.versionLine(p, 'computer')), actions: plain(ctx.actionsFor(p, 'computer')) };
   };
-  const inst = draw('ident', by('windows', 'ident'), '2.2.55');
+  const inst = draw('ident', by('windows', 'ident'), answers.windows.live.ident);
   if (!/Run/.test(inst.actions)) throw new Error('an installed program offers no Run: ' + JSON.stringify(inst));
-  const stale = draw('lucid', by('windows', 'lucid'), '1.10.72');
+  const stale = draw('lucid', by('windows', 'lucid'), answers.windows.live.lucid);
   if (!/Install/.test(stale.actions)) throw new Error('a stale program offers no repair: ' + JSON.stringify(stale));
   if (/Run/.test(stale.actions)) throw new Error('a stale program offers Run on a path that cannot start: ' + JSON.stringify(stale));
   if (!/was\s*1\.10\.72/i.test(stale.line)) throw new Error('a stale card does not say what it was: ' + JSON.stringify(stale));
-  const absent = draw('majlis', by('windows', 'majlis'), '1.1.0');
+  const absent = draw('majlis', by('windows', 'majlis'), answers.windows.live.majlis);
   if (/Run|was/.test(absent.actions + ' ' + absent.line)) throw new Error('an absent program reads as something else: ' + JSON.stringify(absent));
-  const older = draw('ident', { ...by('windows', 'ident'), version: '2.2.50' }, '2.2.55');
+  const older = draw('ident', { ...by('windows', 'ident'), version: '2.2.50' }, answers.windows.live.ident);
   if (!/Update to/.test(older.actions)) throw new Error('an out-of-date install offers no update: ' + JSON.stringify(older));
 }
+// Two products sharing one live version is how the table came to claim PRISM shipped IDENT's build.
+for (const plat of ['windows', 'linux', 'macos']) {
+  const seen = new Map();
+  for (const [id, v] of Object.entries(answers[plat].live)) {
+    if (seen.has(v)) throw new Error(`${plat}: ${id} and ${seen.get(v)} both claim live ${v}`);
+    seen.set(v, id);
+  }
+  for (const id of Object.keys(answers[plat].expect)) {
+    if (id === 'ident_alternatives') continue;
+    if (!answers[plat].live[id]) throw new Error(`${plat}: ${id} has no live version, so its card cannot be drawn`);
+  }
+}
+
+// The stale sentence is the reason a person reads; a shorter card draws the label. Both must exist, or the
+// sentence gets lost the first time the card is shortened.
+{
+  const ctx = boot();
+  const words = lang => vm.runInContext(`S.lang = '${lang}'; JSON.stringify(t())`, ctx);
+  for (const lang of ['en', 'ar']) {
+    const w = JSON.parse(words(lang));
+    for (const key of ['staleGone', 'staleShort']) {
+      if (!w[key] || !String(w[key]).trim()) throw new Error('missing ' + key + ' in ' + lang);
+    }
+    if (String(w.staleShort).length >= String(w.staleGone).length)
+      throw new Error('staleShort is not shorter than the reason it stands for, in ' + lang);
+  }
+}
+
 console.log('\nPASS: installed offers Run, stale offers the repair and says what it was, absent offers neither');

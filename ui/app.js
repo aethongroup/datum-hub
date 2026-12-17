@@ -19,7 +19,10 @@ const T = {
     open: 'Open',
     installed: 'installed', liveVer: 'live',
     run: 'Run', update: 'Update to', install: 'Install', web: 'web',
+    // staleGone is the reason, in a sentence, and it stays a sentence: a shorter card draws staleShort and puts
+    // the sentence behind it. Losing the reason is what makes a warning read like a shrug.
     staleWas: 'was', staleGone: 'the program is not there any more - installing again repairs it',
+    staleShort: 'not on this machine',
     unknownVer: 'version unreadable', stale: 'was installed, no longer on this machine',
     computerProgram: 'a computer program - it cannot run on this phone',
     computerProgramWeb: 'a computer program',
@@ -73,6 +76,7 @@ const T = {
     installed: 'المتسطب', liveVer: 'اللايف',
     run: 'شغّل', update: 'حدّث لـ', install: 'سطّب', web: 'ويب',
     staleWas: 'كان', staleGone: 'البرنامج مش موجود خلاص - التنزيل تاني بيصلّحه',
+    staleShort: 'مش على الجهاز',
     unknownVer: 'النسخة مش مقروءة', stale: 'كان متسطب، مش موجود على الجهاز',
     computerProgram: 'برنامج كمبيوتر - ميقدرش يشتغل على الموبايل',
     computerProgramWeb: 'برنامج كمبيوتر',

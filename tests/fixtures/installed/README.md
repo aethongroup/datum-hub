@@ -28,6 +28,9 @@ the ones that make a launcher look broken:
 
 Three decisions the fixtures force, and they are the resolver's contract rather than preferences:
 
+0. **Each product carries its own live version.** The table is what a person reads to check the code, and a table
+   that gives PRISM IDENT's live build is the same defect as a card that lies about a version. The test refuses
+   two products in one platform sharing a live version, and refuses a fixture product with none.
 1. **Stale is not installed, and it is not absent either.** A key or a `.desktop` file or a bundle that outlives
    its files is the shape of a failed uninstall, and the card must be able to say "this was here and is not
    working" rather than offering Run on a path that cannot start.

@@ -1,5 +1,5 @@
 {
-  "_note": "What the resolver must answer for each fixture. It reads these files, never the hub's own state file. Every expectation here is about a machine the person already set up, which is the case the hub cannot see today. A path and a version can come from different places - a .desktop file names the binary and the app's own package.json names the version - so both carry a source and the version's is the one that can lie.",
+  "_note": "What the resolver must answer for each fixture. It reads these files, never the hub's own state file. Every expectation here is about a machine the person already set up, which is the case the hub cannot see today. A path and a version can come from different places - a .desktop file names the binary and the app's own package.json names the version - so both carry a source and the version's is the one that can lie. Each product carries its own live version, because a table where PRISM's live build is IDENT's number is a table that lies about a version.",
   "windows": {
     "hives": [
       "windows/reg-query-hkcu.txt",
@@ -41,6 +41,13 @@
         "installed": false,
         "why": "no uninstall key in either hive"
       }
+    },
+    "live": {
+      "ident": "2.3.1",
+      "prism": "2.1.0",
+      "cortex": "6.0.2",
+      "lucid": "1.11.0",
+      "majlis": "1.0.4"
     }
   },
   "linux": {
@@ -84,6 +91,12 @@
         ],
         "why": "two sources for one product: the system install wins and the AppImage copy is reported as an alternative, not silently preferred"
       }
+    },
+    "live": {
+      "ident": "2.3.2",
+      "prism": "2.1.1",
+      "orion": "0.6.0",
+      "kelmo": "1.2.0"
     }
   },
   "macos": {
@@ -112,6 +125,11 @@
         "path_source": "bundle-info-plist",
         "version_source": "bundle-info-plist"
       }
+    },
+    "live": {
+      "ident": "2.3.2",
+      "prism": "2.1.1",
+      "orion": "0.6.0"
     }
   }
 }
