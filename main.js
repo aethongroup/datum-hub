@@ -211,8 +211,29 @@ async function installBuild(evt, productId, platform) {
       setTimeout(() => app.quit(), 1200);
       return { ok: true, installed: false, version: b.version, path: file, note: 'new hub started' };
     }
-    spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
-    return { ok: true, installed: false, version: b.version, path: file, note: 'installer started' };
+    /* THE HANDOFF HAS TO BE ABLE TO FAIL. Until 2026-12-17 this spawned the installer with an EMPTY argv -
+     * no /S - and detached and unref'd it, so what ran was the interactive wizard: on a runner with nobody
+     * to click, the install never completed, the app had already quit, and the machine still reported the old
+     * version while this returned ok:true. The proof run's log reads "handoff installer started, quitting" and
+     * then "version before '1.1.11', version after '1.1.11'". /S and nothing else: a custom install directory
+     * would need /D, and /D's quoting differs between electron-builder 26.12.0 and earlier, so the flag we do
+     * not need is the flag that cannot be parsed two ways. The exit code is waited for, and success is only
+     * reported when the installed version on disk actually reads the new one. */
+    const code = await new Promise(resolve => {
+      const child = spawn(file, ['/S'], { stdio: 'ignore' });
+      child.on('error', () => resolve(-1));
+      child.on('exit', c => resolve(c === null ? -1 : c));
+    });
+    const installedNow = (() => {
+      try { return require(path.join(path.dirname(app.getPath('exe')), 'resources', 'app', 'package.json')).version; }
+      catch { return ''; }
+    })();
+    if (code !== 0 || (installedNow && installedNow !== b.version)) {
+      return { ok: false, installed: false, version: b.version, path: file, code,
+               note: 'installer exited ' + code + ' and the installed version reads ' + (installedNow || '<unreadable>') + ', so this update did not land' };
+    }
+    setTimeout(() => app.quit(), 1200);
+    return { ok: true, installed: true, version: b.version, path: file, code, note: 'installer exited 0 and the installed version reads ' + (installedNow || '<unreadable>') };
   }
   const p = feed.products.find(x => x.id === productId);
   if (!p) throw new Error('unknown product ' + productId);
