@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ORION
+Exec=/usr/bin/orion %U
+TryExec=/usr/bin/orion
+Icon=orion

@@ -1,0 +1,8 @@
+{
+  "name": "ident",
+  "productName": "IDENT",
+  "version": "2.2.55",
+  "build": {
+    "appId": "group.datum.ident"
+  }
+}

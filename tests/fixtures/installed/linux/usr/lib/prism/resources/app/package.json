@@ -1,0 +1,8 @@
+{
+  "name": "prism",
+  "productName": "PRISM",
+  "version": "1.0.138",
+  "build": {
+    "appId": "group.datum.prism"
+  }
+}

@@ -1,0 +1,6 @@
+HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7E2B0F15-CORTEX-4D44-8C60-3A9E1B7D2C04}
+    DisplayName    REG_SZ    CORTEX
+    DisplayVersion    REG_SZ    5.87.4
+    Publisher    REG_SZ    DATUM Technology Group
+    InstallLocation    REG_SZ    C:\Program Files\CORTEX
+    DisplayIcon    REG_SZ    C:\Program Files\CORTEX\CORTEX.exe

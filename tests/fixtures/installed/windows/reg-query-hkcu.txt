@@ -1,0 +1,19 @@
+HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B2F1C4A-IDENT-4C11-9F3E-0A7D2C5B1E01}
+    DisplayName    REG_SZ    IDENT
+    DisplayVersion    REG_SZ    2.2.55
+    Publisher    REG_SZ    DATUM Technology Group
+    InstallLocation    REG_SZ    C:\Users\abdu\AppData\Local\Programs\IDENT
+    DisplayIcon    REG_SZ    C:\Users\abdu\AppData\Local\Programs\IDENT\IDENT.exe
+    UninstallString    REG_SZ    "C:\Users\abdu\AppData\Local\Programs\IDENT\Uninstall IDENT.exe"
+
+HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{3C9A77B2-PRISM-4E02-8A55-1B6C9D4F0A02}
+    DisplayName    REG_SZ    PRISM
+    DisplayVersion    REG_SZ    1.0.138
+    Publisher    REG_SZ    DATUM Technology Group
+    DisplayIcon    REG_SZ    C:\Users\abdu\AppData\Local\Programs\PRISM\PRISM.exe
+
+HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{51D4E8C7-LUCID-4A33-9B71-2E8F5A6C3B03}
+    DisplayName    REG_SZ    LUCID
+    DisplayVersion    REG_SZ    1.10.72
+    Publisher    REG_SZ    DATUM Technology Group
+    InstallLocation    REG_SZ    C:\Users\abdu\AppData\Local\Programs\LUCID

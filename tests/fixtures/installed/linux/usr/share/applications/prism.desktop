@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=PRISM
+Exec=/usr/bin/prism --new-window %f
+Icon=prism
+Terminal=false
