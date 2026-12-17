@@ -22,7 +22,9 @@
       "preload.js",
       "webbar-preload.js",
       "fleet.json",
-      "ui/**/*"
+      "ui/**/*",
+      "updater.cjs",
+      "updatelog.cjs"
     ],
     "directories": {
       "output": "dist"

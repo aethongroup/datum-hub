@@ -280,6 +280,21 @@ app.whenReady().then(() => {
   ipcMain.handle('hub:quit', () => app.quit());
   ipcMain.handle('hub:fullscreen', () => { if (win) win.setFullScreen(true); });
   createWindow();
+  // In-app updates, the same shape every desktop product here uses: check the shared version route,
+  // require the checksum, then hand off. The module reports and this process decides; it never
+  // applies on its own. Copied from cortex/desk-src/updater.cjs rather than written again, because
+  // six products once grew six updaters and four of them could not say what they had done.
+  const updater = require('./updater.cjs');
+  updater.installUpdater({ app, ipcMain, getWindow: () => win });
+  try { updater.logStartup(app, app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
+  // Test hook: run the real check in the real app process, print what it reports, exit.
+  if (process.env.AETHON_UPDATE_SELFTEST) {
+    const fake = process.env.AETHON_UPDATE_SELFTEST === '1' ? null : process.env.AETHON_UPDATE_SELFTEST;
+    updater.updateCheck(fake ? { getVersion: () => fake } : app).then(v => {
+      console.log('update-selftest ' + JSON.stringify(v));
+      setTimeout(() => app.exit(0), 300);
+    }).catch(e => { console.log('update-selftest error ' + String(e && e.message)); app.exit(1); });
+  }
   if (process.argv.includes('--shot')) shotMode();
   if (process.argv.includes('--selftest')) selftest();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
