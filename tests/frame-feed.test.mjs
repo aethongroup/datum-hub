@@ -70,7 +70,7 @@ const plain = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
   const chip = bad.statusOf(broken.products[2]).key;
   const line = plain(bad.versionLine(broken.products[2], 'mobile'));
   assert.equal(chip, 'none', 'with no newest the chip says not published');
-  assert.match(line, /1\.1\.15/, 'and the version line still offers 1.1.15: ' + line);
+  assert.match(line, /1\.1\.17/, 'and the version line still offers the phone build it was given, 1.1.17: ' + line);
   console.log('impossible card:', 'chip=' + chip, 'line=' + line);
 
   const good = boot(fixture);

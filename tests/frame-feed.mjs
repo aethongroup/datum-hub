@@ -14,7 +14,11 @@ const DEB = 'https://github.com/aethongroup/aethon-desktop/releases/download/hub
 const build = (platform, asset, url) => ({ platform, version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset, url });
 
 const linux = build('linux', 'DATUM-1.1.15.AppImage', APPIMAGE);
-const android = build('android', 'DATUM-1.1.15.apk', APK);
+// The two builds carry DIFFERENT numbers on purpose. A fixture where the phone build and the computer build
+// agree cannot show that labelling them disambiguates anything, because there is nothing to disambiguate -
+// and a test that passes on data where the bug is invisible is the same defect as a check that cannot fail.
+// The live data this mirrors is IDENT at 2.2.62 on the phone against 2.2.55 on the computer.
+const android = { ...build('android', 'DATUM-1.1.17.apk', APK), version: '1.1.17' };
 
 // One product per shape the cards have to draw: a computer build, a phone build, both, and a draft.
 export const fixture = {

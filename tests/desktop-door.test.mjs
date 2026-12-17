@@ -56,10 +56,10 @@ const withBoth = {
   id: 'ident', name: 'IDENT', web: null, site: true, frameable: true,
   builds: {
     linux: { platform: 'linux', version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.15.AppImage', url: APPIMAGE },
-    android: { platform: 'android', version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.15.apk', url: 'https://example.invalid/x.apk' },
+    android: { platform: 'android', version: '1.1.17', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.17.apk', url: 'https://example.invalid/x.apk' },
   },
   desktop: { platform: 'linux', version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.15.AppImage', url: APPIMAGE },
-  mobile: { platform: 'android', version: '1.1.15', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.15.apk', url: 'https://example.invalid/x.apk' },
+  mobile: { platform: 'android', version: '1.1.17', published_at: '2026-12-17T13:15:45Z', asset: 'DATUM-1.1.17.apk', url: 'https://example.invalid/x.apk' },
 };
 const phoneOnly = {
   id: 'astra', name: 'ASTRA', web: null, site: false, frameable: true,
@@ -83,7 +83,8 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KH
   const html = ctx.actionsFor(withBoth, 'mobile');
   assert.match(html, /data-act="download" data-id="ident" data-plat="linux"/, 'got: ' + html);
   assert.doesNotMatch(html, /data-act="install"/, 'a computer cannot install an APK, so no Install control here');
-  assert.equal(plain(html), 'download 1.1.15', 'the version line above already says which build this is');
+  assert.equal(plain(html), 'download 1.1.15 · build for this computer',
+    'the button says which computer it is for, because the version line above it is the phone build');
   console.log('computer, mobile side, both builds:', plain(html));
 }
 
@@ -107,12 +108,29 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KH
   console.log('computer side, phone only:', JSON.stringify(plain(html)));
 }
 
+// 4a. On a computer, the mobile side's version line names its platform, so it cannot be read as the
+// download's version when the download is the computer build.
+{
+  const ctx = boot(LINUX, 0);
+  vm.runInContext(`S.feed = ${feedWith({ newest: '1.1.15', files: hubFiles }, [withBoth, phoneOnly])}`, ctx);
+  const line = plain(ctx.versionLine(withBoth, 'mobile'));
+  assert.match(line, /^Mobile build 1\.1\.17 · /, 'the phone build is 1.1.17 and the computer build is 1.1.15: ' + line);
+  console.log('mobile side, both builds, on a computer:', line);
+  const onPhone = boot(ANDROID, 5);
+  vm.runInContext(`S.feed = ${feedWith({ newest: '1.1.15', files: hubFiles }, [withBoth, phoneOnly])}`, onPhone);
+  const phoneLine = plain(onPhone.versionLine(withBoth, 'mobile'));
+  assert.equal(phoneLine, '1.1.17 · 2026-12-17', 'on a phone the header already says Mobile: ' + phoneLine);
+  console.log('mobile side, on a phone:', phoneLine);
+}
+
 // 4. The mobile side names the computer build as a fact, not as a missing phone build.
 {
   const ctx = boot(LINUX, 0);
   vm.runInContext(`S.feed = ${feedWith({ newest: '1.1.15', files: hubFiles }, [withBoth, phoneOnly])}`, ctx);
   const line = plain(ctx.versionLine(desktopOnly, 'mobile'));
   assert.equal(line, 'Computer build 1.1.15', 'got: ' + line);
+  const html = ctx.actionsFor(desktopOnly, 'mobile');
+  assert.equal(plain(html), 'download 1.1.15', 'the line already says Computer build, so the button does not: ' + plain(html));
   console.log('mobile side version line:', line);
 }
 

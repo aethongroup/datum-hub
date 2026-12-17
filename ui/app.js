@@ -111,6 +111,20 @@ const T = {
 const t = () => T[S.lang];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Which computer this page is open on, so the card can offer that one instead of asking.
+// A phone is a phone by its user agent, and also when it is narrow and touch-driven: a browser that
+// reports a desktop agent at 389px is still a phone to the person holding it. One copy, because the version
+// line and the controls have to agree about which machine they are talking to - when they did not, a card
+// showed the phone build's number above a button offering the computer build's, with nothing saying which
+// was which.
+function onAPhone() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+    || ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(max-width: 820px)').matches);
+}
+
+function onAComputerWeb() {
+  return S.platform === 'web' && !onAPhone();
+}
+
 function thisComputer() {
   const ua = navigator.userAgent || '';
   if (/Windows/i.test(ua)) return 'windows';
@@ -239,7 +253,13 @@ function versionLine(p, side) {
   // Computer card read "live 2.2.55" while IDENT's live web build was 2.2.62 (measured 2026-12-17). A
   // label that needs a new key in every language to stop lying is the wrong label; dropping one word
   // costs nothing.
-  if (side === 'mobile') return `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
+  // On a computer, the mobile side can show a phone build's number beside a button that offers the computer
+  // build's. Two true numbers with nothing saying which is which reads as a download that is out of date, so
+  // the line names its platform there and only there: on a phone the header already says Mobile.
+  if (side === 'mobile') {
+    const named = onAComputerWeb() ? `<span class="small">${esc(L.mobile)} ${esc(L.build)}</span> ` : '';
+    return named + `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
+  }
   return live;
 }
 
@@ -253,8 +273,7 @@ function actionsFor(p, side) {
   const onWeb = S.platform === 'web';
   // A phone is a phone by its user agent, and also when it is narrow and touch-driven: a browser that
   // reports a desktop agent at 389px is still a phone to the person holding it.
-  const phoneUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
-    || ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(max-width: 820px)').matches);
+  const phoneUA = onAPhone();
   // The card's first control opens the program inside the hub. There is nothing to install first: the
   // hub carries the live build and shows it under its own bar. A download, where one exists, is the
   // quiet control beside it - the standalone app is still how a person gets the real thing on a phone,
@@ -281,6 +300,10 @@ function actionsFor(p, side) {
     return `<span class="small">${esc(L.noBuildForThisComputer)}</span>${p.web ? ` ${openQuiet}` : ''}`;
   }
   if (side === 'mobile' && onWeb) {
+    // The rule for every control on this card, so a later edit does not undo it: the version stays on the
+    // control always, because that is the only place a person looks before pressing it, and a label saying
+    // WHICH build it is appears only where two builds could be confused. Version always, label only where
+    // there is a second thing to tell it apart from.
     const mb = p.mobile;
     // A computer cannot install an APK, so an Install button on this side is a door that opens onto an
     // apology. Where this machine has a build of the same program, that build is the door; where it has
@@ -292,7 +315,10 @@ function actionsFor(p, side) {
       // carries the version with it; the phone build gets no version here either, for the same reason.
       const parts = [];
       if (!pb) parts.push(`<span class="small">${esc(L.phoneBuildHere)}</span>`);
-      if (pb) parts.push(get(here, `${L.download} ${pb.version}`, !p.web));
+      // The version line above is the phone build's. This button is not, so it says so - but only when there
+      // is a phone build to be confused with: on a program with no phone build the line already says
+      // "Computer build", and repeating it on the button would be one fact twice on one card.
+      if (pb) parts.push(get(here, `${L.download} ${pb.version}${mb ? ' · ' + L.forThisComputer : ''}`, !p.web));
       if (p.web) parts.push(open);
       return parts.join(' ');
     }
