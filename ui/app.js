@@ -47,6 +47,8 @@ const T = {
     upBadChecksum: 'the download did not match its checksum, so it was deleted',
     upInstaller: 'the installer is open - finish it and the hub comes back as the new build',
     upAvailable: 'is available', upGet: 'get it',
+    upGetComputer: 'download for this computer',
+    upWebDoor: 'this page always serves the newest build; the program itself is a download',
     upOsPrompt: 'Android asks you to confirm the install - a side-loaded app cannot skip that step',
     upWeb: 'this page is always the newest build; there is nothing to install',
     upUnknown: 'the newest version could not be read',
@@ -97,6 +99,8 @@ const T = {
     upBadChecksum: 'التحميل مش مطابق للـ checksum، فاتمسح',
     upInstaller: 'المسطّب مفتوح - كمّله والهب هيرجع بالنسخة الجديدة',
     upAvailable: 'متاحة', upGet: 'هاتها',
+    upGetComputer: 'نزّل نسخة الكمبيوتر دا',
+    upWebDoor: 'الصفحة دي دايمًا آخر نسخة؛ البرنامج نفسه بيتنزّل',
     upOsPrompt: 'أندرويد هيسألك تأكد التسطيب - تطبيق مش من المتجر مش قادر يتخطى الخطوة دي',
     upWeb: 'الصفحة دي دايمًا آخر نسخة؛ مفيش حاجة تتسطب',
     upUnknown: 'مش قادر يقرا آخر نسخة',
@@ -113,6 +117,21 @@ function thisComputer() {
   if (/Macintosh|Mac OS X/i.test(ua)) return 'macos';
   if (/Linux|X11/i.test(ua)) return 'linux';
   return null;
+}
+
+// The hub's own installer for the machine reading this page. The page cannot replace itself - that is
+// still true - but the release this page names publishes a file this computer can run, and a door to it
+// is not a layout change: it is the difference between a dead end and a download.
+function hubInstaller() {
+  const os = thisComputer();
+  const hub = (S.feed && S.feed.hub) || {};
+  const files = (hub.files && hub.files[os]) || [];
+  const prefs = (window.FeedCore && window.FeedCore.PREF && window.FeedCore.PREF[os]) || [];
+  for (const exts of prefs) {
+    const hit = files.find(f => exts.some(e => String(f.name).toLowerCase().endsWith(e)));
+    if (hit) return hit;
+  }
+  return files[0] || null;
 }
 const monogram = name => name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
 const fmtDate = iso => { if (!iso) return ''; const d = new Date(iso); return d.toISOString().slice(0, 10); };
@@ -196,7 +215,12 @@ function versionLine(p, side) {
     // One fact, or two facts that can both be true - never a card arguing with itself.
     const other = side === 'computer' ? p.mobile : p.desktop;
     const missing = side === 'computer' ? L.noDesktopBuild : L.noPhoneBuild;
-    if (other) return `<span class="warnline">${esc(missing)}</span> · ${esc(side === 'computer' ? L.mobile : L.computer)} <b class="num">${esc(other.version)}</b>`;
+    if (other) {
+      // On the mobile side a computer build is not a warning: it is what the program has, and the absent
+      // Install control is already the statement that there is no phone build.
+      if (side === 'mobile') return `<span class="small">${esc(L.computer)} ${esc(L.build)}</span> <b class="num">${esc(other.version)}</b>`;
+      return `<span class="warnline">${esc(L.noDesktopBuild)}</span> · ${esc(L.mobile)} <b class="num">${esc(other.version)}</b>`;
+    }
     // A program with only a web build says so once: the chip carries it, so this line stays empty.
     if (p.web) return '';
     // Not "nothing published": the feed came back short, so what is missing is the reading, not the program.
@@ -250,16 +274,30 @@ function actionsFor(p, side) {
     // the live web build is the quiet one beside it. It used to be the other way round, which is why he
     // said "these are not computer applications": fourteen cards each leading with a website in a frame.
     if (pb) return `${get(here, `${L.download} ${pb.version}`, true)}${p.web ? ` ${openQuiet}` : ''}`;
-    // No build for this machine, or none at all: say which, plainly, and keep the web build as the
-    // second thing rather than dressing it up as the first.
-    const why = p.desktop ? L.noBuildForThisComputer : L.noDesktopBuild;
-    return `<span class="small">${esc(why)}</span>${p.web ? ` ${openQuiet}` : ''}`;
+    // The orange line above already says there is no desktop build, and names the side that has one;
+    // saying it again here in a second style is one fact stated twice on one card. What is new here is
+    // a build that exists but not for this machine.
+    if (!p.desktop) return p.web ? openQuiet : '';
+    return `<span class="small">${esc(L.noBuildForThisComputer)}</span>${p.web ? ` ${openQuiet}` : ''}`;
   }
   if (side === 'mobile' && onWeb) {
     const mb = p.mobile;
+    // A computer cannot install an APK, so an Install button on this side is a door that opens onto an
+    // apology. Where this machine has a build of the same program, that build is the door; where it has
+    // none, the phone build is named as information and nothing is offered that cannot happen.
+    const here = phoneUA ? null : thisComputer();
+    const pb = here ? p.builds[here] : null;
+    if (!phoneUA) {
+      // Said once. The version line above already names the build this machine has, and the button
+      // carries the version with it; the phone build gets no version here either, for the same reason.
+      const parts = [];
+      if (!pb) parts.push(`<span class="small">${esc(L.phoneBuildHere)}</span>`);
+      if (pb) parts.push(get(here, `${L.download} ${pb.version}`, !p.web));
+      if (p.web) parts.push(open);
+      return parts.join(' ');
+    }
     if (p.web) {
-      const note = (!phoneUA && mb) ? ` <span class="small">${esc(L.phoneBuildHere)} · <b class="num">${esc(mb.version)}</b></span>` : '';
-      return open + (mb ? ` ${get('android', `${L.download} ${mb.version}`, false)}` : '') + note;
+      return open + (mb ? ` ${get('android', `${L.download} ${mb.version}`, false)}` : '');
     }
     if (!mb) return feedIncomplete() ? '' : `<span class="small">${esc(L.noBuild)}</span>`;
     return get('android', `${L.install} ${mb.version}`, true);
@@ -428,7 +466,17 @@ function updaterBlock(st, canUpdate, hub) {
     if (!hub || !hub.newest || feedIncomplete()) return line(esc(L.upUnknown));
     return line(esc(L.upCurrent));
   }
-  if (phase === 'web') return line(esc(L.upWeb));
+  if (phase === 'web') {
+    // "there is nothing to install" is true of the page and false of the machine reading it: the release
+    // this page names carries an installer for this computer. Say both, and give the door.
+    const f = hubInstaller();
+    if (!f) return line(esc(L.upWeb));
+    const v = (hub && hub.newest) ? ` <b>${esc(hub.newest)}</b>` : '';
+    // Not L.upWeb beside a download button: "there is nothing to install" next to a door that installs
+    // something is a panel arguing with itself, and the person reading it cannot tell which half is true.
+    return `<div class="up"><span class="up-line">${esc(L.upWebDoor)}</span>` +
+      `<a class="btn" href="${esc(f.url)}" download rel="noopener">${esc(L.upGetComputer)}${v}</a></div>`;
+  }
   if (phase === 'report' && st.info) {
     const info = st.info;
     if (info.available) {
@@ -544,8 +592,8 @@ async function showInfo() {
   body.innerHTML = `<div class="info-name">DATUM</div>
     <div class="info-what">${esc(L.whatText)}</div>
     <div class="info-note">${esc(L.needsNet)}</div>
-    <div class="info-rows">${rows.join('')}</div>
     <div id="updater"></div>
+    <div class="info-rows">${rows.join('')}</div>
     <div class="info-credit">${esc(L.credits)} DATUM Technology Group</div>`;
   const upHost = document.getElementById('updater');
   if (upHost) {

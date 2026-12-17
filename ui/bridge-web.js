@@ -32,7 +32,18 @@
         // On a phone this is the real thing: the browser downloads the APK and Android offers to
         // install it. On a desktop it would download a file that cannot open, so it is not offered.
         var isPhone = /Android/i.test(navigator.userAgent);
-        if (!isPhone) return Promise.resolve({ ok: false, error: 'this is a phone build - open this page on the phone to install it' });
+        if (!isPhone) {
+          // The card no longer offers this on a computer, but a page already open can still call it:
+          // hand over the installer this machine can actually run instead of an apology.
+          var ua = navigator.userAgent || '';
+          var here = /Windows/i.test(ua) ? 'windows' : (/Macintosh|Mac OS X/i.test(ua) ? 'macos' : (/Linux|X11/i.test(ua) ? 'linux' : null));
+          var pb = here && p && p.builds && p.builds[here];
+          if (pb) {
+            window.location.href = pb.url;
+            return Promise.resolve({ ok: true, version: pb.version, note: 'downloading the ' + here + ' installer; the phone build installs from the phone' });
+          }
+          return Promise.resolve({ ok: false, error: 'this is a phone build - open this page on the phone to install it' });
+        }
         feed.remember(id, { version: b.version, at: new Date().toISOString() });
         window.location.href = b.url;
         return Promise.resolve({ ok: true, version: b.version, note: 'downloading the APK; Android asks to install it' });

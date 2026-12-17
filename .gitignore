@@ -3,3 +3,4 @@ dist/
 android/
 ui/build.json
 *.log
+ui/build-identity.json

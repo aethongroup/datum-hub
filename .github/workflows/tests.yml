@@ -1,0 +1,52 @@
+name: The hub's own tests
+
+# The same lesson that put orion-web's language tests into CI on 2026-12-17: a test that only runs by hand only
+# runs in the tree that wrote it, and "passes" then means "passes in one directory". These tests cover the build
+# identity the packaged app states about itself and the door a computer is given, so a tree that ships either
+# without them running has no evidence behind it.
+#
+# The runner searches rather than naming files, so a new test is run the moment it is committed, and it fails
+# with COULD-NOT-RUN when the search finds nothing - a runner that discovers no tests and reports success is the
+# same defect in a different costume.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/**'
+      - '**/*.mjs'
+      - 'package.json'
+      - '.github/workflows/tests.yml'
+  pull_request:
+    paths:
+      - 'tests/**'
+      - '**/*.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Find every test file, and refuse to report on a search that found none
+        id: find
+        run: |
+          set -euo pipefail
+          FOUND=$(find . -path ./node_modules -prune -o -name '*.test.mjs' -print | sort)
+          echo "$FOUND"
+          COUNT=$(printf '%s\n' "$FOUND" | grep -c '\.test\.mjs$' || true)
+          [ "$COUNT" -gt 0 ] || { echo "COULD-NOT-RUN: no *.test.mjs anywhere in this repository, so this job has nothing to run and will not report success"; exit 3; }
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$FOUND" | tr '\n' ' ' > /tmp/test-files.txt
+      - name: Run them
+        run: |
+          set -euo pipefail
+          FILES=$(cat /tmp/test-files.txt)
+          echo "running ${{ steps.find.outputs.count }} test file(s): $FILES"
+          node --test $FILES

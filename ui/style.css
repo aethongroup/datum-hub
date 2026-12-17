@@ -122,6 +122,9 @@ body[data-side="mobile"] .ver{font-size:13px}
 .btn.sub{background:transparent;border-color:var(--line);color:#c6cfdd;font-weight:500}
 .btn.sub:hover{background:rgba(255,255,255,.06)}
 .btn[disabled]{opacity:.45;cursor:default}
+/* A download is a link, not a button: the browser has to do the fetching. It wears the button's clothes
+   so a door and a control look like the same kind of thing. */
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;gap:6px}
 #info{margin-inline-start:14px}
 /* On a phone the bar keeps one line: the feed's word is already in the footer, and the info button
    becomes a plain i so the title and the button fit beside it. */

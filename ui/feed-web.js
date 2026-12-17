@@ -60,7 +60,17 @@
           // Android's installer, which is the one step an app cannot take for him.
           var apk = null;
           (r.assets || []).forEach(function (a) { if (!apk && /\.apk$/i.test(a.name || '')) apk = a.browser_download_url; });
-          best = { version: tag.slice(5), tag: tag, published_at: r.published_at, apk: apk };
+          // Every installer this release publishes, by platform, and the release page itself. The APK
+          // was the only file this feed named, so a person on a computer had no door to the Setup.exe or
+          // the AppImage that sit on the same release - and was told the page had nothing to install.
+          var files = {};
+          (r.assets || []).forEach(function (a) {
+            var plat = root.FeedCore.platformOf(a.name);
+            if (!plat) return;
+            (files[plat] = files[plat] || []).push({ name: a.name, url: a.browser_download_url, size: a.size });
+          });
+          best = { version: tag.slice(5), tag: tag, published_at: r.published_at, apk: apk,
+                   files: files, release: r.html_url };
         }
       });
     });
@@ -106,6 +116,8 @@
               newest: newest ? newest.version : (hubReg.newest || null),
               tag: newest ? newest.tag : (hubReg.tag || null),
               apk: newest ? newest.apk : null,
+              files: newest ? newest.files : null,
+              releasePage: newest ? newest.release : null,
               release: (own && own.release) || null
             }
           };
