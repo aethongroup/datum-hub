@@ -210,9 +210,13 @@ function versionLine(p, side) {
     return `${esc(L.installed)} ${iv}${gap}`;
   }
   if (side === 'computer' && st.stale) return `${esc(L.liveVer)} ${live} <span class="gap">· ${esc(L.stale)}</span>`;
-  // The mobile card's Install button carries the version, so this line gives the date only.
-  if (side === 'mobile') return `${esc(L.liveVer)} <b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
-  return `${esc(L.liveVer)} ${live}`;
+  // No leading word. The card is drawn on a side - the catalogue's own header says Computer or Mobile -
+  // so the number cannot be misread, and "live" in front of it was the thing that argued with it: a
+  // Computer card read "live 2.2.55" while IDENT's live web build was 2.2.62 (measured 2026-12-17). A
+  // label that needs a new key in every language to stop lying is the wrong label; dropping one word
+  // costs nothing.
+  if (side === 'mobile') return `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
+  return live;
 }
 
 function actionsFor(p, side) {
