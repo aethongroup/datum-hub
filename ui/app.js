@@ -582,15 +582,25 @@ function wireUpdater(host, canUpdate, hub) {
         const r = await window.hub.update.apply();
         if (typeof un === 'function') un();
         if (r && r.ok && r.restarting) { host.innerHTML = updaterBlock({ phase: 'restarting', version: st.version }, canUpdate, hub); return; }
-        if (r && r.ok && r.manual) { host.innerHTML = updaterBlock({ phase: 'installing' }, canUpdate, hub); return; }
+        if (r && r.ok && (r.manual || r.installing)) { host.innerHTML = updaterBlock({ phase: 'installing' }, canUpdate, hub); return; }
+        // A build without the installer plugin - an older phone app - still has the browser handoff. It is the
+        // fallback now, not the only path: the download and the digest are the app's where it can take them.
+        if (r && r.fallback) {
+          const u = await window.hub.updateSelf(hub && hub.apk);
+          if (u && u.ok) { host.innerHTML = updaterBlock({ phase: 'installing' }, canUpdate, hub); return; }
+        }
         const why = !r ? '' : (r.reason === 'checksum' ? t().upBadChecksum : r.reason === 'no checksum published' ? t().upNoChecksum : (r.reason || ''));
         host.innerHTML = updaterBlock({ phase: 'failed', why }, canUpdate, hub);
         wireUpdater(host, canUpdate, hub);
         return;
       }
+      // An app whose own bridge still reports only "android" (any build before the install leg): the page is
+      // the newest one, so try the installer path first and fall back to the browser handoff it always had.
       if (btn.dataset.update === 'phone') {
         btn.disabled = true;
         btn.textContent = t().upDownloading;
+        const applied = window.hub.update && window.hub.update.apply ? await window.hub.update.apply() : null;
+        if (applied && (applied.ok || applied.installing)) { host.innerHTML = updaterBlock({ phase: 'installing' }, canUpdate, hub); return; }
         const r = await window.hub.updateSelf(hub && hub.apk);
         if (!r || !r.ok) { btn.disabled = false; btn.textContent = t().upGet; }
       }

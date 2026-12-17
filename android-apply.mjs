@@ -119,14 +119,89 @@ if (!gradle.includes("apply from: 'signing.gradle'")) {
 
 // 5. Nothing is drawn over the app: the activity keeps the system bars transparent and the layout
 // adds its own safe-area padding.
+//
+// And the install leg: REQUEST_INSTALL_PACKAGES, a FileProvider for the cache the plugin downloads into, and
+// the plugin itself registered on the activity. Without all three the app can only hand the APK's address to
+// a browser - which is what it did until 2026-12-17, while every desktop build updated itself.
 const manifestPath = path.join(app, 'src', 'main', 'AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 if (!manifest.includes('android.permission.INTERNET')) {
   manifest = manifest.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application');
 }
+if (!manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES')) {
+  manifest = manifest.replace('<application',
+    '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application');
+}
+const appId = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8')).appId;
+const authority = `${appId}.fileprovider`;
+if (!manifest.includes(authority)) {
+  const provider = `        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${authority}"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+`;
+  manifest = manifest.replace('</application>', provider + '    </application>');
+}
+// Every one of the four has to be in the file after the edit, or the build produces an app that cannot install
+// what it just downloaded and says nothing about it.
+for (const [what, re] of [
+  ['REQUEST_INSTALL_PACKAGES', /android\.permission\.REQUEST_INSTALL_PACKAGES/],
+  ['the FileProvider', new RegExp(`android:authorities="${authority.replace(/\./g, '\\.')}"`)],
+  ['the provider paths resource', /android:resource="@xml\/file_paths"/],
+]) {
+  if (!re.test(manifest)) { console.error(`android-apply: the manifest has no ${what} after the merge`); process.exit(1); }
+}
 fs.writeFileSync(manifestPath, manifest);
 
-console.log(`android-apply: ${version} (versionCode ${code}), icon, full-screen theme and signing config applied`);
+// The cache path the plugin downloads into, declared for the FileProvider. A content:// URI is the only way
+// another app - the installer - may read our file on Android 7 and later.
+const xmlDir = path.join(res, 'xml');
+fs.mkdirSync(xmlDir, { recursive: true });
+fs.writeFileSync(path.join(xmlDir, 'file_paths.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>
+`);
+
+// The plugin, into the app's own package, and registered on the activity that Capacitor generated.
+const pkg = appId.split('.');
+const javaDir = path.join(app, 'src', 'main', 'java', ...pkg);
+fs.mkdirSync(javaDir, { recursive: true });
+const pluginSrc = fs.readFileSync(path.join('android-src', 'InstallPlugin.java'), 'utf8')
+  .replace('package PACKAGE;', `package ${appId};`);
+fs.writeFileSync(path.join(javaDir, 'InstallPlugin.java'), pluginSrc);
+
+const mainActivity = path.join(javaDir, 'MainActivity.java');
+if (!fs.existsSync(mainActivity)) {
+  console.error('android-apply: no MainActivity.java in the generated project, so the install plugin could not be registered');
+  process.exit(1);
+}
+let activity = fs.readFileSync(mainActivity, 'utf8');
+if (!activity.includes('registerPlugin(InstallPlugin.class)')) {
+  // Capacitor registers app-local plugins from the activity's own onCreate, after super.onCreate.
+  if (/super\.onCreate\(savedInstanceState\);/.test(activity)) {
+    activity = activity.replace(/super\.onCreate\(savedInstanceState\);/,
+      'super.onCreate(savedInstanceState);\n        registerPlugin(InstallPlugin.class);');
+  } else if (/public void onCreate\(Bundle savedInstanceState\)\s*\{/.test(activity)) {
+    activity = activity.replace(/public void onCreate\(Bundle savedInstanceState\)\s*\{/,
+      'public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(InstallPlugin.class);');
+  } else {
+    console.error('android-apply: MainActivity has no onCreate to register the install plugin in');
+    process.exit(1);
+  }
+}
+if (!activity.includes('registerPlugin(InstallPlugin.class)')) {
+  console.error('android-apply: the install plugin is not registered after the edit');
+  process.exit(1);
+}
+fs.writeFileSync(mainActivity, activity);
+
+console.log(`android-apply: ${version} (versionCode ${code}), icon, full-screen theme, signing config and the install leg applied`);
 
 // 4. Ask Google's mirror of Maven Central before Central itself.
 //

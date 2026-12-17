@@ -10,10 +10,65 @@
 
   var P = cap.Plugins || {};
   var feed = window.HubFeed;
+  // The download service's product key. A copy of this file in another app changes this line and nothing else;
+  // the fleet shares the rest, which is why the install leg lives here rather than in the hub's own page.
+  var UPDATE_PRODUCT = 'hub';
 
   function product(id) {
     var data = feed.lastFeed() || { products: [] };
     return data.products.filter(function (x) { return x.id === id; })[0] || null;
+  }
+
+  // The version this app can move to, compared with the one Android gave the installed package. The route is
+  // the same one the desktop updater reads; only the platform segment differs.
+  var UPDATE_ROUTE = 'https://datum-dl.pages.dev/version/' + UPDATE_PRODUCT + '/android';
+
+  function cmpVer(a, b) {
+    var x = String(a || '0').split(/[.\-+]/).map(Number);
+    var y = String(b || '0').split(/[.\-+]/).map(Number);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var p = x[i] || 0, q = y[i] || 0;
+      if (p !== q) return p > q ? 1 : -1;
+    }
+    return 0;
+  }
+
+  function updateCheck() {
+    return fetch(UPDATE_ROUTE, { headers: { accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) {
+        return window.hub.appInfo().then(function (me) {
+          var current = me && me.version ? me.version : null;
+          var latest = j && j.version ? j.version : null;
+          // No installed version is not "up to date": it is a fact that could not be read, and the panel says
+          // which one it is rather than claiming the app is current.
+          if (!current) return { available: false, current: null, latest: latest, error: 'the installed version could not be read' };
+          if (!latest) return { available: false, current: current, noRelease: true };
+          return { available: cmpVer(latest, current) > 0, current: current, latest: latest,
+                   version: latest, url: j.url, sha256: j.sha256, file: j.file, platform: 'android' };
+        });
+      })
+      .catch(function (e) {
+        return { available: false, offline: typeof navigator !== 'undefined' && navigator.onLine === false,
+                 error: String((e && e.message) || e) };
+      });
+  }
+
+  function applyUpdate() {
+    return updateCheck().then(function (info) {
+      if (!info || !info.available) return { ok: false, reason: (info && (info.error || 'no newer build')) || 'no newer build' };
+      if (!info.sha256) return { ok: false, reason: 'no checksum published' };
+      if (!P.HubInstall || !P.HubInstall.install) {
+        // An older build of this app, or a platform that has no installer: say so and let the caller fall back
+        // to the browser handoff rather than pretending the update happened.
+        return { ok: false, fallback: true, reason: 'this build has no installer' };
+      }
+      return Promise.resolve(P.HubInstall.install({ url: info.url, sha256: info.sha256, file: info.file }))
+        .then(function (r) {
+          if (r && r.ok) return { ok: true, installing: true, version: info.version };
+          return { ok: false, reason: (r && r.reason) || 'the installer did not start', needsPermission: !!(r && r.needsPermission) };
+        });
+    });
   }
 
   window.hub = {
@@ -73,12 +128,16 @@
       }
       return Promise.resolve({ platform: 'android', appId: 'group.datum.hub' });
     },
-    // The phone's own update: the hub notices a newer release, downloads it, and hands the file to
-    // Android's installer. The OS confirmation stays - a side-loaded app cannot install itself - and
-    // the panel says so before the tap rather than after it.
-    update: { check: function () { return Promise.resolve({ android: true }); },
-              apply: function () { return Promise.resolve({ ok: false, reason: 'the phone updates through the installer' }); },
-              onProgress: function () {} },
+    // The phone's own update, and it is a real one: the app asks the version route, compares it with the
+    // version Android gave this package, downloads the APK into its own cache, checks the digest and hands it
+    // to the system installer (InstallPlugin.java, added by android-apply.mjs).
+    //
+    // The OS confirmation stays - Android always asks before installing a package, and the first time it also
+    // asks the person to allow installs from this app. So the honest count is one tap on Install, and a second
+    // the first time. What is gone is the browser tab and the manual download, which is all this file could do
+    // while its comment claimed a phone app could never install a package itself. It can: it downloads, proves
+    // the digest and fires the intent, and Android asks.
+    update: { check: updateCheck, apply: applyUpdate, onProgress: function () {}, onState: function () {} },
     updateSelf: function (url) {
       if (!url) return Promise.resolve({ ok: false, error: 'no APK address in the feed' });
       if (P.Browser && P.Browser.open) return Promise.resolve(P.Browser.open({ url: url })).then(function () { return { ok: true, opened: true }; });
