@@ -161,7 +161,7 @@ function logStartup(app, version, platform) {
    This asks on launch and then on a schedule while the app is open, writes every stage to update.log
    so a run can say which stage it reached instead of only whether the version moved, and pushes the
    answer to the page so the panel shows it without anyone pressing anything. */
-function startAutoCheck({app, getWindow, everyMinutes = 30, firstDelayMs = 8000}) {
+function startAutoCheck({app, getWindow, everyMinutes = 30, firstDelayMs = 8000, autoApply = true}) {
   let stopped = false;
   let timer = null;
   const log = m => { try { hubUpdateLog(app, m); } catch (e) {} };
@@ -191,6 +191,18 @@ function startAutoCheck({app, getWindow, everyMinutes = 30, firstDelayMs = 8000}
       log('compare this build ' + app.getVersion() + ' -> ' + ((info && info.latest) || '?') + ': nothing newer');
     }
     send(info || {available: false});
+    // Take it, without a press. The hub is a launcher: replacing it costs nothing, so it applies as
+    // soon as the route offers something newer and the download's hash matches what the route published.
+    // An editor or anything holding unsaved work must not be replaced under a person's hands - for those
+    // the check runs on its own and the apply waits for a moment that cannot lose work. That rule lives
+    // here, beside the code that would break it, so the next product inherits it instead of re-deciding.
+    if (info && info.available && autoApply) {
+      log('download ' + info.url);
+      const r = await applyUpdate({app, info, getWindow});
+      if (r && r.ok) log('handoff ' + (r.restarting ? 'installer started, quitting' : 'installer opened for the person'));
+      else log('apply failed: ' + ((r && r.reason) || 'unknown') + ' - still running ' + app.getVersion());
+      send({available: true, version: info.version, apply: r});
+    }
     if (!stopped) {
       timer = setTimeout(once, Math.max(1, everyMinutes) * 60000);
       if (timer.unref) timer.unref();
@@ -201,68 +213,81 @@ function startAutoCheck({app, getWindow, everyMinutes = 30, firstDelayMs = 8000}
   return () => { stopped = true; if (timer) clearTimeout(timer); };
 }
 
+/* The apply, in one place: the panel's button and the automatic path must not diverge, because a
+   difference between them is a difference between what a proof exercises and what a person gets.
+   Returns {ok:true, restarting:true} after handing off, or {ok:false, reason}. It never quits into a
+   failed state: every refusal is a return, and the caller keeps the running version. */
+let applying = false;
+async function applyUpdate({app, info, getWindow}) {
+  if (applying) return {ok: false, reason: 'an update is already in flight'};
+  applying = true;
+  try {
+  if (!info || !info.available) return {ok: false, reason: 'none'};
+  // No checksum published means no verified installer, so nothing is handed to the OS.
+  if (!info.sha256) return {ok: false, reason: 'no checksum published'};
+  const name = (info.file || 'omniverse-update').replace(/[^\w.\-]/g, '_');
+  const dest = path.join(app.getPath('temp'), name);
+  // The desk shell uses a WebContentsView, which has webContents but no isDestroyed(); a plain
+  // BrowserWindow has both. Handle either.
+  const send = pct => { try {
+    const w = getWindow && getWindow();
+    const wc = w && (w.webContents || w);
+    if (wc && !wc.isDestroyed()) wc.send('update:progress', {pct});
+  } catch (e) {} };
+  try {
+    send(0);
+    await downloadFile(info.url, dest, send);
+    // The version route publishes the hash itself; a checksum published elsewhere would be a URL.
+    // Reading a bare hash as a URL is exactly how this failed the first time the button was pressed,
+    // so both shapes are accepted and a hash that is neither is a refusal, not a pass.
+    let want = '';
+    const raw = String(info.sha256 || '').trim();
+    try {
+      if (/^https?:\/\//i.test(raw)) want = (await getText(raw)).trim().split(/\s+/)[0].toLowerCase();
+      else want = raw.split(/\s+/)[0].toLowerCase();
+    } catch (e) { want = ''; }
+    if (!/^[0-9a-f]{64}$/.test(want)) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'the release publishes no usable checksum'}; }
+    const got = await sha256File(dest);
+    if (!want || want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
+    send(100);
+    if (process.platform === 'win32') {
+      spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
+      setTimeout(() => app.quit(), 1200);
+      return {ok: true, restarting: true};
+    }
+    if (process.platform === 'linux' && process.env.APPIMAGE) {
+      const cur = process.env.APPIMAGE;
+      const tmp = cur + '.new';
+      fs.copyFileSync(dest, tmp);
+      fs.chmodSync(tmp, 0o755);
+      fs.renameSync(tmp, cur);
+      spawn(cur, [], {detached: true, stdio: 'ignore'}).unref();
+      setTimeout(() => app.quit(), 800);
+      return {ok: true, restarting: true};
+    }
+    // openPath returns an error string when nothing is registered to handle the file; it does not
+    // throw, so discarding the return reports success on a failed hand-off. A desktop with no
+    // handler can also leave it waiting, so the wait is bounded the way the download is.
+    const openErr = await Promise.race([
+      shell.openPath(dest),
+      new Promise((r) => setTimeout(() => r('the system did not answer'), 20000)),
+    ]);
+    if (openErr) return {ok: false, reason: 'the installer could not be opened: ' + openErr};
+    return {ok: true, manual: true};
+  } catch (e) {
+    return {ok: false, reason: String(e && e.message)};
+  }
+  } finally { applying = false; }
+}
+
 function installUpdater({app, ipcMain, getWindow}) {
   logFor(app);   // built here, from the app the shell has, so a later log call cannot be the first thing that needs one
   ipcMain.handle('update:check', () => updateCheck(app));
 
   ipcMain.handle('update:apply', async () => {
     const info = await updateCheck(app);
-    if (!info.available) return {ok: false, reason: 'none'};
-    // No checksum published means no verified installer, so nothing is handed to the OS.
-    if (!info.sha256) return {ok: false, reason: 'no checksum published'};
-    const name = (info.file || 'omniverse-update').replace(/[^\w.\-]/g, '_');
-    const dest = path.join(app.getPath('temp'), name);
-    // The desk shell uses a WebContentsView, which has webContents but no isDestroyed(); a plain
-    // BrowserWindow has both. Handle either.
-    const send = pct => { try {
-      const w = getWindow && getWindow();
-      const wc = w && (w.webContents || w);
-      if (wc && !wc.isDestroyed()) wc.send('update:progress', {pct});
-    } catch (e) {} };
-    try {
-      send(0);
-      await downloadFile(info.url, dest, send);
-      // The version route publishes the hash itself; a checksum published elsewhere would be a URL.
-      // Reading a bare hash as a URL is exactly how this failed the first time the button was pressed,
-      // so both shapes are accepted and a hash that is neither is a refusal, not a pass.
-      let want = '';
-      const raw = String(info.sha256 || '').trim();
-      try {
-        if (/^https?:\/\//i.test(raw)) want = (await getText(raw)).trim().split(/\s+/)[0].toLowerCase();
-        else want = raw.split(/\s+/)[0].toLowerCase();
-      } catch (e) { want = ''; }
-      if (!/^[0-9a-f]{64}$/.test(want)) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'the release publishes no usable checksum'}; }
-      const got = await sha256File(dest);
-      if (!want || want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
-      send(100);
-      if (process.platform === 'win32') {
-        spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
-        setTimeout(() => app.quit(), 1200);
-        return {ok: true, restarting: true};
-      }
-      if (process.platform === 'linux' && process.env.APPIMAGE) {
-        const cur = process.env.APPIMAGE;
-        const tmp = cur + '.new';
-        fs.copyFileSync(dest, tmp);
-        fs.chmodSync(tmp, 0o755);
-        fs.renameSync(tmp, cur);
-        spawn(cur, [], {detached: true, stdio: 'ignore'}).unref();
-        setTimeout(() => app.quit(), 800);
-        return {ok: true, restarting: true};
-      }
-      // openPath returns an error string when nothing is registered to handle the file; it does not
-      // throw, so discarding the return reports success on a failed hand-off. A desktop with no
-      // handler can also leave it waiting, so the wait is bounded the way the download is.
-      const openErr = await Promise.race([
-        shell.openPath(dest),
-        new Promise((r) => setTimeout(() => r('the system did not answer'), 20000)),
-      ]);
-      if (openErr) return {ok: false, reason: 'the installer could not be opened: ' + openErr};
-      return {ok: true, manual: true};
-    } catch (e) {
-      return {ok: false, reason: String(e && e.message)};
-    }
+    return applyUpdate({app, info, getWindow});
   });
 }
 
-module.exports = { logStartup, hubUpdateLog, installUpdater, updateCheck, updateOs, cmpVer, updateBase, UPDATE_BASE: UPDATE_BASE_PROD, UPDATE_PRODUCT, startAutoCheck };;
+module.exports = { applyUpdate, logStartup, hubUpdateLog, installUpdater, updateCheck, updateOs, cmpVer, updateBase, UPDATE_BASE: UPDATE_BASE_PROD, UPDATE_PRODUCT, startAutoCheck };;
