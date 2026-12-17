@@ -19,6 +19,7 @@ const T = {
     open: 'Open',
     installed: 'installed', liveVer: 'live',
     run: 'Run', update: 'Update to', install: 'Install', web: 'web',
+    staleWas: 'was', staleGone: 'the program is not there any more - installing again repairs it',
     unknownVer: 'version unreadable', stale: 'was installed, no longer on this machine',
     computerProgram: 'a computer program - it cannot run on this phone',
     computerProgramWeb: 'a computer program',
@@ -71,6 +72,7 @@ const T = {
     open: 'افتح',
     installed: 'المتسطب', liveVer: 'اللايف',
     run: 'شغّل', update: 'حدّث لـ', install: 'سطّب', web: 'ويب',
+    staleWas: 'كان', staleGone: 'البرنامج مش موجود خلاص - التنزيل تاني بيصلّحه',
     unknownVer: 'النسخة مش مقروءة', stale: 'كان متسطب، مش موجود على الجهاز',
     computerProgram: 'برنامج كمبيوتر - ميقدرش يشتغل على الموبايل',
     computerProgramWeb: 'برنامج كمبيوتر',
@@ -253,12 +255,19 @@ function versionLine(p, side) {
     return `<span class="warnline">${esc(L.noBuild)}</span>`;
   }
   const live = `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
+  // A record that outlived its files: say what it was, and that the program is gone. Not "not installed" -
+  // that is the sentence for a machine that never had it, and it would hide a failed uninstall.
+  if (side === 'computer' && st.stale) {
+    // A stale record with no version to quote - a .desktop entry carries none - must not read "was ·", so the
+    // sentence drops the word rather than leaving a hole where a number should be.
+    const head = st.was ? `${esc(L.staleWas)} <b class="num">${esc(st.was)}</b> · ` : '';
+    return `<span class="warnline">${head}${esc(L.staleGone)}</span>`;
+  }
   if (side === 'computer' && st.installed) {
     const iv = st.version ? `<b class="num">${esc(st.version)}</b>` : esc(L.unknownVer);
     const gap = st.version && st.version !== b.version ? ` <span class="gap">· ${esc(L.liveVer)} <span class="num">${esc(b.version)}</span></span>` : '';
     return `${esc(L.installed)} ${iv}${gap}`;
   }
-  if (side === 'computer' && st.stale) return `${esc(L.liveVer)} ${live} <span class="gap">· ${esc(L.stale)}</span>`;
   // No leading word. The card is drawn on a side - the catalogue's own header says Computer or Mobile -
   // so the number cannot be misread, and "live" in front of it was the thing that argued with it: a
   // Computer card read "live 2.2.55" while IDENT's live web build was 2.2.62 (measured 2026-12-17). A
@@ -356,6 +365,13 @@ function actionsFor(p, side) {
     return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${open}` : '');
   }
   if (side === 'computer') {
+    // Stale is a repair, not a launch: the record is there and the program it names is not, so Run would fail
+    // after a press. Install again is the action that can work.
+    if (st.stale && b) {
+      out.push(get(b.platform, `${L.install} ${b.version}`, !p.web));
+      if (p.web) out.push(open);
+      return out.join(' ');
+    }
     if (st.installed && b) {
       const newer = st.version && st.version !== b.version;
       out.push(newer
@@ -446,6 +462,11 @@ function enter(side) {
   document.getElementById('entry').classList.add('hidden');
   document.getElementById('catalogue').classList.remove('hidden');
   if (S.feed) { renderCatalogue(); probeAll().then(renderCatalogue); }
+  // The hub came back to the front: a program may have been installed, updated or removed behind it. Ask the
+  // machine again rather than redrawing what was true when the window was last looked at.
+  if (window.hub && window.hub.onFocus) {
+    window.hub.onFocus(() => { if (S.feed && !document.getElementById('catalogue').classList.contains('hidden')) probeAll().then(renderCatalogue); });
+  }
 }
 
 function backToEntry() {

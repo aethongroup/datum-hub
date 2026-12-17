@@ -3,7 +3,7 @@ const { app, BrowserWindow, ipcMain, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const FeedCore = require('./ui/feed-core.js');
 
 const REGISTRY_URL = 'https://raw.githubusercontent.com/aethongroup/aethon-desktop/main/datum-hub/fleet.json';
@@ -172,11 +172,43 @@ async function newestHubBuild(platform) {
   return cands[0] || null;
 }
 
-function probeInstalled(productId) {
-  const rec = (readState().installed || {})[productId];
-  if (!rec) return { installed: false };
-  if (rec.path && !fs.existsSync(rec.path)) return { installed: false, stale: true, was: rec.version };
-  return { installed: true, version: rec.version || null, path: rec.path || null, at: rec.at || null };
+// Where a product's real program is, asked of the machine rather than of our own memory.
+//
+// This used to answer from statePath() alone, which only installBuild ever wrote - so a program installed from
+// the release page, from a package manager, or by an older hub was invisible and its card could only open the
+// website. resolve.mjs reads the operating system's own records; the state file stays only as one more
+// candidate, and only when the file it names is still there.
+async function probeInstalled(productId) {
+  const product = (await loadFeed(false)).products.find(p => p.id === productId) || { id: productId, name: productId };
+  const opts = { platform: process.platform };
+  try {
+    if (process.platform === 'win32') {
+      const query = hive => {
+        try { return execFileSync('reg', ['query', hive, '/s'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }); }
+        catch { return ''; }   // a hive with nothing under it exits non-zero, which is not an error here
+      };
+      opts.hives = [query('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'),
+                    query('HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall')];
+      opts.root = 'C:\\';
+    } else if (process.platform === 'darwin') {
+      opts.applicationDirs = ['Applications'];
+    } else {
+      opts.desktopDirs = ['/usr/share/applications', '/usr/local/share/applications'];
+      opts.appImageDirs = ['Applications'];
+      opts.home = os.homedir();
+    }
+    const { resolveInstalled } = await import('./resolve.mjs');
+    const answer = resolveInstalled(product, opts);
+    // Our own record is a candidate, not the truth: it counts only while the file it names exists.
+    const rec = (readState().installed || {})[productId];
+    if (!answer.installed && rec && rec.path && fs.existsSync(rec.path)) {
+      return { installed: true, version: rec.version || null, path: rec.path, pathSource: 'hub-record', versionSource: 'hub-record',
+               searched: answer.searched, at: rec.at || null };
+    }
+    return answer;
+  } catch (e) {
+    return { installed: false, error: String((e && e.message) || e), searched: [] };
+  }
 }
 
 async function download(url, filename, onProgress) {
@@ -260,11 +292,18 @@ async function installBuild(evt, productId, platform) {
     return { ok: true, installed: false, version: b.version, path: file, note: 'opened in the system installer' };
   }
   if (lower.endsWith('.exe') || lower.endsWith('.msi')) {
-    spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
-    st.installed[productId] = { version: b.version, path: file, at: new Date().toISOString(), platform };
+    /* NOT RECORDED AS INSTALLED, AND NOT RECORDED AS THE PROGRAM.
+     * Until 2026-12-17 this stored `path: file`, and `file` is the downloaded installer in ~/Downloads - so the
+     * card grew a Run button that relaunched the installer, wizard and all. A Run button that opens an installer
+     * is worse than no Run button, because it looks like it worked. The installer is started, the handoff is
+     * remembered as a handoff, and whether the program exists afterwards is the resolver's question - it reads
+     * the registry, which is the only record that knows. */
+    spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+    st.handoffs = st.handoffs || {};
+    st.handoffs[productId] = { version: b.version, installer: file, at: new Date().toISOString(), platform, watched: false };
     writeState(st);
     send({ productId, phase: 'handed-off', version: b.version, file });
-    return { ok: true, installed: false, version: b.version, path: file, note: 'installer started' };
+    return { ok: true, installed: false, version: b.version, path: file, note: 'installer started; the program is looked up on the machine afterwards' };
   }
   if (lower.endsWith('.dmg')) {
     spawn('open', [file], { detached: true, stdio: 'ignore' }).unref();
@@ -356,6 +395,10 @@ app.whenReady().then(() => {
     build: process.env.BUILD_ID || null
   }));
   createWindow();
+  // The catalogue is redrawn from the machine whenever the hub comes back to the front. A program can be
+  // installed, updated or removed while the hub is in the background, and a card that keeps saying what it said
+  // before is the same lie the state file told, with a shorter life.
+  win.on('focus', () => { try { win.webContents.send('hub:focus'); } catch { /* window closing */ } });
   // In-app updates, the same shape every desktop product here uses: check the shared version route,
   // require the checksum, then hand off. The module reports and this process decides; it never
   // applies on its own. Copied from cortex/desk-src/updater.cjs rather than written again, because
@@ -405,7 +448,7 @@ async function selftest() {
     if (run.ok) { try { process.kill(run.pid, 0); alive = true; } catch (e) { alive = false; } }
     out.push({ run, processAlive: alive });
     if (alive) { try { process.kill(run.pid, 'SIGKILL'); } catch (e) {} }
-    out.push({ installedState: probeInstalled('ferry') });
+    out.push({ installedState: await probeInstalled('ferry') });
   } catch (e) {
     out.push({ fatal: String(e.message || e) });
   }

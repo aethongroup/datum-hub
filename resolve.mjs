@@ -18,6 +18,11 @@
 //   3. Two installs of one product is a normal machine. The system install is what a person means by "the
 //      program"; anything else is reported as an alternative and never silently preferred.
 //
+// What an answer does NOT claim: it enumerates the sources it looked in and returns them in `searched`. A second
+// install it did not look for is unsearched, not denied - the contract is "here is what I found in these places",
+// never "this is everything on the machine". Saying "installs" and meaning "the ones I looked for" is the same
+// defect as the state file this replaces.
+//
 // Nothing here caches. Every call looks again, because the whole point is that a remembered answer is the thing
 // that was wrong before.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -104,15 +109,17 @@ function windowsPath(entry, root) {
 export function resolveWindows(product, { hives = [], root }) {
   const entries = hives.flatMap(parseRegQuery);
   const want = String(product.name || product.id).toLowerCase();
+  const searched = hives.map((_, i) => 'registry:' + (i === 0 ? 'HKCU' : 'HKLM'));
   const entry = entries.find(e => String(e.values.DisplayName || '').toLowerCase() === want);
-  if (!entry) return { installed: false };
+  if (!entry) return { installed: false, searched };
   const found = windowsPath(entry, root);
   const version = entry.values.DisplayVersion || null;
   if (!found.full) {
     return { installed: false, stale: true, was: version, pathSource: 'registry', versionSource: 'registry',
-             evidence: entry.key, why: 'the uninstall key is still here and the program it names is not' };
+             evidence: entry.key, missing: found.path, searched,
+             why: 'the uninstall key is still here and the program it names is not' };
   }
-  return { installed: true, path: found.path, pathSource: 'registry', version, versionSource: 'registry' };
+  return { installed: true, path: found.path, pathSource: 'registry', version, versionSource: 'registry', searched };
 }
 
 // ---- linux ------------------------------------------------------------------------------------------------
@@ -128,6 +135,7 @@ export function readDesktopFile(file) {
 
 export function resolveLinux(product, { root = '/', home = '', desktopDirs = [], appImageDirs = [] }) {
   const want = String(product.name || product.id).toLowerCase();
+  const searched = desktopDirs.map(d => 'desktop:' + d).concat(appImageDirs.map(d => 'appimage:' + path.join(home, d)));
   for (const dir of desktopDirs) {
     let files = [];
     try { files = readdirSync(dir).filter(f => f.endsWith('.desktop')); } catch { continue; }
@@ -145,11 +153,12 @@ export function resolveLinux(product, { root = '/', home = '', desktopDirs = [],
       const binFull = path.join(root, bin);
       if (!existsSync(binFull)) {
         return { installed: false, stale: true, pathSource: 'desktop-file', versionSource: null, evidence: full,
+                 missing: bin, searched,
                  why: 'the menu entry outlived the binary it names: ' + bin };
       }
       const version = versionBesideBinary(product, { root, bin });
       return { installed: true, path: path.relative(root, binFull) || bin, pathSource: 'desktop-exec',
-               version: version.version, versionSource: version.source };
+               version: version.version, versionSource: version.source, searched };
     }
   }
   // No menu entry: an AppImage the hub copied lives in ~/Applications with nothing installed beside it.
@@ -161,10 +170,10 @@ export function resolveLinux(product, { root = '/', home = '', desktopDirs = [],
       // The filename is a claim, not a reading, and the answer says which it is.
       const m = hit.match(/-(\d+\.\d+\.\d+[^.]*)\.AppImage$/i);
       return { installed: true, path: path.join(home, dir, hit), pathSource: 'appimage-file',
-               version: m ? m[1] : null, versionSource: m ? 'appimage-filename' : null };
+               version: m ? m[1] : null, versionSource: m ? 'appimage-filename' : null, searched };
     }
   }
-  return { installed: false };
+  return { installed: false, searched };
 }
 
 function versionBesideBinary(product, { root, bin }) {
@@ -193,6 +202,7 @@ export function readInfoPlist(file) {
 
 export function resolveMacos(product, { root = '/', applicationDirs = ['Applications'] }) {
   const name = String(product.name || product.id);
+  const searched = applicationDirs.map(d => 'bundle:' + path.join(root, d, name + '.app'));
   for (const dir of applicationDirs) {
     const bundle = path.join(root, dir, name + '.app');
     const plist = path.join(bundle, 'Contents', 'Info.plist');
@@ -200,13 +210,14 @@ export function resolveMacos(product, { root = '/', applicationDirs = ['Applicat
     const info = readInfoPlist(plist);
     const exe = info.executable ? path.join(bundle, 'Contents', 'MacOS', info.executable) : null;
     if (!exe || !existsSync(exe)) {
-      return { installed: false, stale: true, was: info.version, pathSource: 'bundle-info-plist', versionSource: 'bundle-info-plist', evidence: bundle,
+      return { installed: false, stale: true, was: info.version, pathSource: 'bundle-info-plist', versionSource: 'bundle-info-plist',
+               evidence: plist, missing: exe ? path.relative(root, exe) : null, searched,
                why: 'the bundle is here and its executable is not' };
     }
     return { installed: true, path: path.relative(root, exe), pathSource: 'bundle-info-plist',
-             version: info.version, versionSource: 'bundle-info-plist' };
+             version: info.version, versionSource: 'bundle-info-plist', searched };
   }
-  return { installed: false };
+  return { installed: false, searched };
 }
 
 // ---- one answer, whichever machine ---------------------------------------------------------------

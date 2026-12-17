@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('hub', {
   quit: () => ipcRenderer.invoke('hub:quit'),
   fullscreen: () => ipcRenderer.invoke('hub:fullscreen'),
   onProgress: cb => ipcRenderer.on('install:progress', (_e, p) => cb(p)),
+  // The hub came back to the front: a program may have been installed, updated or removed while it was behind
+  // something else, so the catalogue asks the machine again instead of redrawing what it already had.
+  onFocus: cb => ipcRenderer.on('hub:focus', () => cb()),
   // The updater the shell installs (updater.cjs): check asks the shared version route, apply downloads,
   // verifies the checksum and hands off. The panel says what is happening while it does.
   update: {
