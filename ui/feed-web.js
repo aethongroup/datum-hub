@@ -56,7 +56,11 @@
         var tag = String((r && r.tag_name) || '');
         if (!/^hub-v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag)) return;
         if (!best || new Date(r.published_at) > new Date(best.published_at)) {
-          best = { version: tag.slice(5), tag: tag, published_at: r.published_at };
+          // The phone's own update needs the APK address, not just the version: it hands the file to
+          // Android's installer, which is the one step an app cannot take for him.
+          var apk = null;
+          (r.assets || []).forEach(function (a) { if (!apk && /\.apk$/i.test(a.name || '')) apk = a.browser_download_url; });
+          best = { version: tag.slice(5), tag: tag, published_at: r.published_at, apk: apk };
         }
       });
     });
@@ -100,7 +104,9 @@
               commit: (own && own.commit) || null,
               generated: (own && own.generated) || null,
               newest: newest ? newest.version : (hubReg.newest || null),
-              tag: newest ? newest.tag : (hubReg.tag || null)
+              tag: newest ? newest.tag : (hubReg.tag || null),
+              apk: newest ? newest.apk : null,
+              release: (own && own.release) || null
             }
           };
           mem = { at: Date.now(), data: data };

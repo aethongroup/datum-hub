@@ -35,6 +35,18 @@ const T = {
     what: 'what it is', whatText: 'every DATUM program at its newest live build, in one program',
     programsCount: 'programs', withWeb: 'with a live web build', withPhone: 'with a phone build', withDesktop: 'with a computer build',
     unknown: 'not readable here', credits: 'made by', opens: 'opens',
+    upChecking: 'checking for a newer build', upDownloading: 'downloading', upUpdateNow: 'update now',
+    upRestarting: 'restarting into', upCurrent: 'this is the newest build',
+    upFailed: 'the update check failed', upNoRelease: 'no release is published for this build yet',
+    upOffline: 'the update check could not reach the network',
+    upNoChecksum: 'that release carries no checksum, so nothing was downloaded',
+    upBadChecksum: 'the download did not match its checksum, so it was deleted',
+    upInstaller: 'the installer is open - finish it and the hub comes back as the new build',
+    upAvailable: 'is available', upGet: 'get it',
+    upOsPrompt: 'Android asks you to confirm the install - a side-loaded app cannot skip that step',
+    upWeb: 'this page is always the newest build; there is nothing to install',
+    upUnknown: 'the newest version could not be read',
+    noRelease: 'no release published for this build yet',
     lang: 'العربية'
   },
   ar: {
@@ -69,6 +81,18 @@ const T = {
     what: 'بيعمل ايه', whatText: 'كل برامج DATUM بآخر نسخة لايف، في برنامج واحد',
     programsCount: 'برنامج', withWeb: 'لهم نسخة ويب لايف', withPhone: 'لهم نسخة موبايل', withDesktop: 'لهم نسخة كمبيوتر',
     unknown: 'مش مقروء من هنا', credits: 'من', opens: 'بيفتح',
+    upChecking: 'بيدور على نسخة أحدث', upDownloading: 'بينزّل', upUpdateNow: 'حدّث دلوقتي',
+    upRestarting: 'بيعيد التشغيل على', upCurrent: 'دي أحدث نسخة',
+    upFailed: 'فحص التحديث فشل', upNoRelease: 'لسه مفيش ريلز متنشر للبناء دا',
+    upOffline: 'فحص التحديث مش قادر يوصل للنت',
+    upNoChecksum: 'النسخة دي مفيش معاها checksum، فمحصلش تحميل',
+    upBadChecksum: 'التحميل مش مطابق للـ checksum، فاتمسح',
+    upInstaller: 'المسطّب مفتوح - كمّله والهب هيرجع بالنسخة الجديدة',
+    upAvailable: 'متاحة', upGet: 'هاتها',
+    upOsPrompt: 'أندرويد هيسألك تأكد التسطيب - تطبيق مش من المتجر مش قادر يتخطى الخطوة دي',
+    upWeb: 'الصفحة دي دايمًا آخر نسخة؛ مفيش حاجة تتسطب',
+    upUnknown: 'مش قادر يقرا آخر نسخة',
+    noRelease: 'لسه مفيش ريلز متنشر للبناء دا',
     lang: 'English'
   }
 };
@@ -334,6 +358,92 @@ function infoRow(label, value, extra) {
     (extra ? ` <span class="info-x">${esc(extra)}</span>` : '') + `</span></div>`;
 }
 
+// ---- The updater, said in words. The shell's own updater reports; this panel is where a person sees
+// it. A silent updater cannot be told apart from a broken one, so every step is named: checking, the
+// version that is available, the download with a percentage, and what happened when it ended.
+function updaterBlock(st, canUpdate, hub) {
+  const L = t();
+  const line = (html, extra) => `<div class="up"><span class="up-line">${html}</span>${extra || ''}</div>`;
+  const phase = (st && st.phase) || null;
+  if (phase === 'checking') return line(esc(L.upChecking));
+  if (phase === 'downloading') {
+    const pct = typeof st.pct === 'number' ? ' · ' + st.pct + '%' : '';
+    const w = Math.max(2, Math.min(100, st.pct || 0));
+    return `<div class="up"><span class="up-line">${esc(L.upDownloading)} ${esc(st.version || '')}${pct}</span><span class="up-bar"><i style="width:${w}%"></i></span></div>`;
+  }
+  if (phase === 'restarting') return line(`${esc(L.upRestarting)} <b>${esc(st.version || '')}</b>`);
+  if (phase === 'failed') return `<div class="up"><span class="up-line">${esc(L.upFailed)}</span><span class="up-note">${esc(st.why || '')}</span></div>`;
+  if (phase === 'installing') return line(esc(L.upInstaller));
+  // The phone: the update is the hub's own release, and Android's install prompt is the one step the
+  // app cannot take for him. Both are said before the tap, not after.
+  if (phase === 'android') {
+    if (canUpdate && hub && hub.newest) {
+      return `<div class="up"><span class="up-line"><b>${esc(hub.newest)}</b> ${esc(L.upAvailable)}</span>` +
+        `<button class="btn" type="button" data-update="phone">${esc(L.upGet)}</button>` +
+        `<span class="up-note">${esc(L.upOsPrompt)}</span></div>`;
+    }
+    if (!hub || !hub.newest || feedIncomplete()) return line(esc(L.upUnknown));
+    return line(esc(L.upCurrent));
+  }
+  if (phase === 'web') return line(esc(L.upWeb));
+  if (phase === 'report' && st.info) {
+    const info = st.info;
+    if (info.available) {
+      return `<div class="up"><span class="up-line"><b>${esc(info.version)}</b> ${esc(L.upAvailable)}</span>` +
+        `<button class="btn" type="button" data-update="apply">${esc(L.upUpdateNow)}</button></div>`;
+    }
+    if (info.noRelease) return line(esc(L.upNoRelease));
+    if (info.offline) return `<div class="up"><span class="up-line">${esc(L.upOffline)}</span><span class="up-note">${esc(info.error || '')}</span></div>`;
+    if (info.current || info.latest) {
+      const cur = info.current ? `<b>${esc(info.current)}</b> ` : '';
+      return line(`${cur}${esc(L.upCurrent)}`);
+    }
+  }
+  return '';
+}
+
+async function updaterStateNow() {
+  try {
+    if (window.hub && window.hub.update && window.hub.update.check) {
+      const info = await window.hub.update.check();
+      if (info && info.android) return { phase: 'android' };
+      if (info && info.web) return { phase: 'web' };
+      return { phase: 'report', info: info || {} };
+    }
+  } catch (e) { return { phase: 'failed', why: String((e && e.message) || e) }; }
+  return { phase: 'web' };
+}
+
+function wireUpdater(host, canUpdate, hub) {
+  host.querySelectorAll('[data-update]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (btn.dataset.update === 'apply') {
+        btn.disabled = true;
+        const st = { phase: 'downloading', version: (hub && hub.newest) || '', pct: 0 };
+        host.innerHTML = updaterBlock(st, canUpdate, hub);
+        const un = window.hub.update.onProgress(p => {
+          const pct = p && typeof p.pct === 'number' ? p.pct : 0;
+          host.innerHTML = updaterBlock({ phase: 'downloading', version: st.version, pct }, canUpdate, hub);
+        });
+        const r = await window.hub.update.apply();
+        if (typeof un === 'function') un();
+        if (r && r.ok && r.restarting) { host.innerHTML = updaterBlock({ phase: 'restarting', version: st.version }, canUpdate, hub); return; }
+        if (r && r.ok && r.manual) { host.innerHTML = updaterBlock({ phase: 'installing' }, canUpdate, hub); return; }
+        const why = !r ? '' : (r.reason === 'checksum' ? t().upBadChecksum : r.reason === 'no checksum published' ? t().upNoChecksum : (r.reason || ''));
+        host.innerHTML = updaterBlock({ phase: 'failed', why }, canUpdate, hub);
+        wireUpdater(host, canUpdate, hub);
+        return;
+      }
+      if (btn.dataset.update === 'phone') {
+        btn.disabled = true;
+        btn.textContent = t().upDownloading;
+        const r = await window.hub.updateSelf(hub && hub.apk);
+        if (!r || !r.ok) { btn.disabled = false; btn.textContent = t().upGet; }
+      }
+    });
+  });
+}
+
 async function showInfo() {
   const L = t();
   const body = document.getElementById('info-body');
@@ -344,8 +454,11 @@ async function showInfo() {
   const hub = (S.feed && S.feed.hub) || {};
   const products = (S.feed && S.feed.products) || [];
   const canUpdate = S.platform !== 'web' && hub.newest && hub.version && hub.newest !== hub.version;
+  const noRelease = hub.release === 'not published';
   const rows = [
-    infoRow(L.version, (own.version || hub.version || L.unknown) + (canUpdate ? `  ·  ${L.update} ${hub.newest}` : '')),
+    infoRow(L.version, (own.version || hub.version || L.unknown)
+      + (noRelease ? `  ·  ${L.noRelease}` : '')
+      + (canUpdate ? `  ·  ${L.update} ${hub.newest}` : '')),
     infoRow(L.build, own.build || (hub.commit ? String(hub.commit).slice(0, 7) : L.unknown)),
     infoRow(L.packageId, own.appId || 'group.datum.hub'),
     infoRow(L.thisBuild, own.platform || S.platform)
@@ -361,7 +474,17 @@ async function showInfo() {
     <div class="info-what">${esc(L.whatText)}</div>
     <div class="info-note">${esc(L.needsNet)}</div>
     <div class="info-rows">${rows.join('')}</div>
+    <div id="updater"></div>
     <div class="info-credit">${esc(L.credits)} DATUM Technology Group</div>`;
+  const upHost = document.getElementById('updater');
+  if (upHost) {
+    upHost.innerHTML = updaterBlock({ phase: 'checking' }, canUpdate, hub);
+    updaterStateNow().then(st => {
+      if (!document.getElementById('updater')) return;
+      upHost.innerHTML = updaterBlock(st, canUpdate, hub);
+      wireUpdater(upHost, canUpdate, hub);
+    });
+  }
 }
 
 function hideInfo() {

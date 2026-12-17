@@ -57,6 +57,11 @@
     appInfo: function () {
       return Promise.resolve({ platform: 'web', appId: 'group.datum.hub' });
     },
+    // A page cannot replace itself, and saying so beats a panel that looks like it is checking.
+    update: { check: function () { return Promise.resolve({ web: true }); },
+              apply: function () { return Promise.resolve({ ok: false, reason: 'this page cannot replace itself' }); },
+              onProgress: function () {} },
+    updateSelf: function () { return Promise.resolve({ ok: false, error: 'a page cannot install an app' }); },
     // A browser cannot turn the device; the layout still switches.
     setSide: function () { return Promise.resolve({ ok: false }); },
     quit: function () {},

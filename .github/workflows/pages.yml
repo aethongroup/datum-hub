@@ -26,11 +26,31 @@ jobs:
           node-version: '20'
 
       - name: Stamp the build this page is
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           V=$(node -p "require('./package.json').version")
-          printf '{\n  "version": "%s",\n  "tag": "%s",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-            "$V" "${GITHUB_REF_NAME}" "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ui/build.json
+          # A page may only claim a version a person can actually get. When the run was not triggered by
+          # a release tag, or the release for that tag is not published yet - a red android leg leaves
+          # exactly that state - the stamp says so instead of naming a version nobody can install.
+          TAG="$GITHUB_REF_NAME"
+          PUBLISHED=no
+          if printf '%s' "$TAG" | grep -qE '^hub-v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            if curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                 "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
+              PUBLISHED=yes
+            fi
+          fi
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          if [ "$PUBLISHED" = yes ]; then
+            printf '{\n  "version": "%s",\n  "tag": "%s",\n  "release": "published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
+              "$V" "$TAG" "$GITHUB_SHA" "$NOW" > ui/build.json
+          else
+            printf '{\n  "version": "%s",\n  "tag": null,\n  "release": "not published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
+              "$V" "$GITHUB_SHA" "$NOW" > ui/build.json
+            echo "NOTE: no published release for '${TAG}', so the page will not claim a version nobody can install." >&2
+          fi
           cat ui/build.json
 
       - name: Publish, then ask the edge what it serves

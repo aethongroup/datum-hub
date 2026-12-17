@@ -8,5 +8,12 @@ contextBridge.exposeInMainWorld('hub', {
   openWeb: (id, url) => ipcRenderer.invoke('product:web', id, url),
   quit: () => ipcRenderer.invoke('hub:quit'),
   fullscreen: () => ipcRenderer.invoke('hub:fullscreen'),
-  onProgress: cb => ipcRenderer.on('install:progress', (_e, p) => cb(p))
+  onProgress: cb => ipcRenderer.on('install:progress', (_e, p) => cb(p)),
+  // The updater the shell installs (updater.cjs): check asks the shared version route, apply downloads,
+  // verifies the checksum and hands off. The panel says what is happening while it does.
+  update: {
+    check: () => ipcRenderer.invoke('update:check'),
+    apply: () => ipcRenderer.invoke('update:apply'),
+    onProgress: cb => ipcRenderer.on('update:progress', (_e, p) => cb(p))
+  }
 });

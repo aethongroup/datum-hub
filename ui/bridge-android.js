@@ -73,6 +73,18 @@
       }
       return Promise.resolve({ platform: 'android', appId: 'group.datum.hub' });
     },
+    // The phone's own update: the hub notices a newer release, downloads it, and hands the file to
+    // Android's installer. The OS confirmation stays - a side-loaded app cannot install itself - and
+    // the panel says so before the tap rather than after it.
+    update: { check: function () { return Promise.resolve({ android: true }); },
+              apply: function () { return Promise.resolve({ ok: false, reason: 'the phone updates through the installer' }); },
+              onProgress: function () {} },
+    updateSelf: function (url) {
+      if (!url) return Promise.resolve({ ok: false, error: 'no APK address in the feed' });
+      if (P.Browser && P.Browser.open) return Promise.resolve(P.Browser.open({ url: url })).then(function () { return { ok: true, opened: true }; });
+      window.open(url, '_blank');
+      return Promise.resolve({ ok: true, opened: true });
+    },
     quit: function () { if (P.App && P.App.exitApp) return P.App.exitApp(); },
     fullscreen: function () { return Promise.resolve(); },
     onProgress: function () {}

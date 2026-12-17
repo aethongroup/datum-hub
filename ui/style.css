@@ -237,3 +237,14 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
   background:rgba(255,255,255,.05);border:1px solid var(--line);color:rgba(238,241,246,.72);
   font-size:13px;line-height:1.45}
 .info-note{margin:10px 0 0;color:rgba(238,241,246,.62);font-size:13px;line-height:1.5;max-width:52ch}
+
+/* ---- The updater's block in the app info panel: one line of plain words, a bar while it downloads,
+   and one control when a newer build exists. A silent updater cannot be told apart from a broken one. */
+.up{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0 0;padding:12px 14px;
+  border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.04)}
+.up-line{font-size:13.5px;color:rgba(238,241,246,.92)}
+.up-line b{font-weight:800}
+.up-bar{flex:1 1 120px;height:6px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden;display:block}
+.up-bar i{display:block;height:100%;background:linear-gradient(90deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%))}
+.up-note{flex:1 0 100%;font-size:12.5px;color:rgba(238,241,246,.6);line-height:1.45}
+.up .btn{min-height:34px;padding:0 14px;font-size:13px}
