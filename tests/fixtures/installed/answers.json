@@ -1,5 +1,5 @@
 {
-  "_note": "What the resolver must answer for each fixture. It reads these files, never the hub's own state file. Every expectation here is about a machine the person already set up, which is the case the hub cannot see today.",
+  "_note": "What the resolver must answer for each fixture. It reads these files, never the hub's own state file. Every expectation here is about a machine the person already set up, which is the case the hub cannot see today. A path and a version can come from different places - a .desktop file names the binary and the app's own package.json names the version - so both carry a source and the version's is the one that can lie.",
   "windows": {
     "hives": [
       "windows/reg-query-hkcu.txt",
@@ -11,26 +11,31 @@
         "installed": true,
         "path": "Users/abdu/AppData/Local/Programs/IDENT/IDENT.exe",
         "version": "2.2.55",
-        "source": "registry"
+        "path_source": "registry",
+        "version_source": "registry"
       },
       "prism": {
         "installed": true,
         "path": "Users/abdu/AppData/Local/Programs/PRISM/PRISM.exe",
         "version": "1.0.138",
-        "source": "registry"
+        "path_source": "registry",
+        "version_source": "registry"
       },
       "cortex": {
         "installed": true,
         "path": "Program Files/CORTEX/cortex.exe",
         "version": "5.87.4",
-        "source": "registry",
-        "why": "the key says CORTEX.exe and the file is cortex.exe: Windows is case-insensitive and the resolver has to be"
+        "why": "the key says CORTEX.exe and the file is cortex.exe: Windows is case-insensitive and the resolver has to be",
+        "path_source": "registry",
+        "version_source": "registry"
       },
       "lucid": {
         "installed": false,
         "stale": true,
         "was": "1.10.72",
-        "why": "the uninstall key survives a deleted install directory, which is what an uninstall that failed looks like"
+        "why": "the uninstall key survives a deleted install directory, which is what an uninstall that failed looks like",
+        "path_source": "registry",
+        "version_source": "registry"
       },
       "majlis": {
         "installed": false,
@@ -46,27 +51,32 @@
         "installed": true,
         "path": "usr/bin/ident",
         "version": "2.2.64",
-        "source": "desktop-exec",
-        "why": "Exec is quoted and carries %U; the version comes from usr/lib/ident/resources/app/package.json, not from the name of the package"
+        "why": "Exec is quoted and carries %U; the version comes from usr/lib/ident/resources/app/package.json, not from the name of the package",
+        "path_source": "desktop-exec",
+        "version_source": "package-json"
       },
       "prism": {
         "installed": true,
         "path": "usr/bin/prism",
         "version": "1.0.138",
-        "source": "desktop-exec",
-        "why": "Exec carries arguments (%f) and the binary is the first word only"
+        "why": "Exec carries arguments (%f) and the binary is the first word only",
+        "path_source": "desktop-exec",
+        "version_source": "package-json"
       },
       "orion": {
         "installed": false,
         "stale": true,
-        "why": "the .desktop file outlived the package: TryExec and Exec both name a binary that is not there"
+        "why": "the .desktop file outlived the package: TryExec and Exec both name a binary that is not there",
+        "path_source": "desktop-file",
+        "version_source": null
       },
       "kelmo": {
         "installed": true,
         "path": "home/abdu/Applications/KELMO-1.1.5.AppImage",
         "version": "1.1.5",
-        "source": "appimage-filename",
-        "why": "an AppImage the hub copied has no .desktop entry; the filename is a claim, so the source says so and a caller may treat it as weaker than a reading"
+        "why": "an AppImage the hub copied has no .desktop entry; the filename is a claim, so the source says so and a caller may treat it as weaker than a reading",
+        "path_source": "appimage-file",
+        "version_source": "appimage-filename"
       },
       "ident_alternatives": {
         "paths": [
@@ -83,20 +93,24 @@
         "installed": true,
         "path": "Applications/IDENT.app/Contents/MacOS/IDENT",
         "version": "2.2.64",
-        "source": "bundle-info-plist",
-        "why": "the executable comes from CFBundleExecutable, the version from CFBundleShortVersionString"
+        "why": "the executable comes from CFBundleExecutable, the version from CFBundleShortVersionString",
+        "path_source": "bundle-info-plist",
+        "version_source": "bundle-info-plist"
       },
       "prism": {
         "installed": true,
         "path": "Applications/PRISM.app/Contents/MacOS/PRISM",
         "version": "1.0.138",
-        "source": "bundle-info-plist"
+        "path_source": "bundle-info-plist",
+        "version_source": "bundle-info-plist"
       },
       "orion": {
         "installed": false,
         "stale": true,
         "was": "0.5.7",
-        "why": "the bundle is there and its executable is not: the same stale shape as LUCID on Windows and ORION on Linux, which is why all three are in one fixture set"
+        "why": "the bundle is there and its executable is not: the same stale shape as LUCID on Windows and ORION on Linux, which is why all three are in one fixture set",
+        "path_source": "bundle-info-plist",
+        "version_source": "bundle-info-plist"
       }
     }
   }

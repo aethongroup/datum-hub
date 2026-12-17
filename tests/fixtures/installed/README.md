@@ -31,9 +31,10 @@ Three decisions the fixtures force, and they are the resolver's contract rather 
 1. **Stale is not installed, and it is not absent either.** A key or a `.desktop` file or a bundle that outlives
    its files is the shape of a failed uninstall, and the card must be able to say "this was here and is not
    working" rather than offering Run on a path that cannot start.
-2. **A version has a source, and the sources are not equal.** The registry and an Info.plist are readings. An
-   AppImage's filename is a claim. The resolver returns which one it used so the card can say it, the same way
-   the version line already says which build it is naming.
+2. **A version has a source, and so does a path, and they are not always the same place.** A `.desktop` file
+   names the binary; the app's own `package.json` names the version. The registry and an Info.plist are readings;
+   an AppImage's filename is a claim. A reading beats a claim, and the answer carries both sources so a card can
+   say which it is showing.
 3. **Two installs of one product is a normal machine, not an error.** A deb and an AppImage can both be present;
    the system install is the one a person means by "the program", and the other is reported as an alternative.
 
