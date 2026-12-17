@@ -37,32 +37,54 @@ jobs:
           node-version: '20'
 
       - name: Stamp the build this page is
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          V=$(node -p "require('./package.json').version")
-          # A page may only claim a version a person can actually get. When the run was not triggered by
-          # a release tag, or the release for that tag is not published yet - a red android leg leaves
-          # exactly that state - the stamp says so instead of naming a version nobody can install.
-          TAG="$GITHUB_REF_NAME"
-          PUBLISHED=no
-          if printf '%s' "$TAG" | grep -qE '^hub-v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            if curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-                 "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
-              PUBLISHED=yes
+          # The page may not name a version the route does not serve. It used to compute one from
+          # package.json and label it "not published" when no release matched, which still put a
+          # version on the page that nobody could install - measured twice on 2026-12-17, when the
+          # page said 1.1.7 and then 1.1.9 while the route still answered the release before it.
+          #
+          # So the page reads the route instead. /version/hub/<os> is the same document the hub's own
+          # updater reads, so what the page says and what an installed hub is offered cannot disagree
+          # by construction. A platform whose answer cannot be read is listed under "unread" and is
+          # null on the page; the headline version is only filled in when every platform agrees.
+          ROUTE="${HUB_ROUTE:-https://datum-dl.pages.dev/version/hub}"
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          TMP=$(mktemp -d)
+          for os in windows linux linux-deb android; do
+            curl -fsS --max-time 20 "$ROUTE/$os" -o "$TMP/$os.json" || printf '{}' > "$TMP/$os.json"
+          done
+          jq -n --arg commit "$GITHUB_SHA" --arg generated "$NOW" \
+            --slurpfile windows "$TMP/windows.json" --slurpfile linux "$TMP/linux.json" \
+            --slurpfile deb "$TMP/linux-deb.json" --slurpfile android "$TMP/android.json" \
+            '($windows[0]) as $w | ($linux[0]) as $l | ($deb[0]) as $d | ($android[0]) as $a
+             | {source: "route", commit: $commit, generated: $generated,
+                offered: {windows: ($w.version // null), linux: ($l.version // null),
+                          "linux-deb": ($d.version // null), android: ($a.version // null)},
+                tag: ($l.tag // null),
+                release: (if ($l.tag // null) != null then "published" else "not published" end)}
+             | .versions = ([.offered[]] | map(select(. != null)) | unique)
+             | .version = (if (.versions | length) == 1 then .versions[0] else null end)
+             | .unread = [.offered | to_entries[] | select(.value == null) | .key]' \
+            > ui/build.json
+          # The page may never name a version lower than the one it already published: a number that
+          # goes backwards reads as a rollback to anyone installing. The live document is the record of
+          # what was last published, so it is read before this run replaces it. datum-hub's package.json
+          # is a placeholder (it reads 1.0.0 on main today, and the real number is injected per release
+          # run), which is exactly how a push-triggered deploy could have put 1.0.0 on the page.
+          LIVE="${HUB_LIVE:-https://datum-hub-4o8.pages.dev/build.json}"
+          LIVE_JSON=$(curl -fsS --max-time 20 "$LIVE" || printf '{}')
+          NEW=$(jq -r '.version // ""' ui/build.json)
+          OLD=$(printf '%s' "$LIVE_JSON" | jq -r '.version // ""' 2>/dev/null || printf '')
+          if [ -n "$NEW" ] && [ -n "$OLD" ] && [ "$NEW" != "$OLD" ]; then
+            if [ "$(printf '%s\n%s\n' "$OLD" "$NEW" | sort -V | tail -1)" = "$OLD" ]; then
+              echo "FAIL: this deploy would put $NEW on the page, below the $OLD already published." >&2
+              echo "FAIL: the page may not go backwards, so nothing was written." >&2
+              exit 1
             fi
           fi
-          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          if [ "$PUBLISHED" = yes ]; then
-            printf '{\n  "version": "%s",\n  "tag": "%s",\n  "release": "published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$TAG" "$GITHUB_SHA" "$NOW" > ui/build.json
-          else
-            printf '{\n  "version": "%s",\n  "tag": null,\n  "release": "not published",\n  "commit": "%s",\n  "generated": "%s"\n}\n' \
-              "$V" "$GITHUB_SHA" "$NOW" > ui/build.json
-            echo "NOTE: no published release for '${TAG}', so the page will not claim a version nobody can install." >&2
-          fi
           cat ui/build.json
+          echo "stamped from $ROUTE; the page now names what the route serves, not what this tree says." >&2
 
       - name: Publish, then ask the edge what it serves
         env:
