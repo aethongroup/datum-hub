@@ -1,0 +1,40 @@
+name: deploy drift
+
+# A fix can land on main and never reach the edge - the deploy job needs repository secrets, and when
+# they are missing it fails in a second while main keeps moving. From every angle except the address,
+# that looks done. This checks the address against main, needs no secrets, and says which commits are
+# on main that the live page does not carry.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The page must be the tip of main, or say why it is not
+        run: |
+          set -e
+          LIVE=$(curl -fsS --max-time 20 "https://datum-hub-4o8.pages.dev/build.json?cb=$(date +%s)" || true)
+          echo "live build.json: $LIVE"
+          SHA=$(printf '%s' "$LIVE" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          if [ -z "$SHA" ]; then echo "FAIL: the address served no readable build.json, so nothing can say what is live." >&2; exit 1; fi
+          if git cat-file -e "$SHA^{commit}" 2>/dev/null; then
+            BEHIND=$(git rev-list --count "$SHA..HEAD")
+            if [ "$BEHIND" != "0" ]; then
+              echo "FAIL: the live page is $BEHIND commit(s) behind main. Live $SHA, main $(git rev-parse --short HEAD)." >&2
+              git log --oneline "$SHA..HEAD" | head -10 >&2
+              exit 1
+            fi
+            echo "PASS: the address serves $SHA, which is main."
+          else
+            echo "FAIL: the address serves commit $SHA, which is not in this repository's history." >&2
+            exit 1
+          fi
