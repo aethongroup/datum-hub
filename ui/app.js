@@ -165,6 +165,17 @@ function applyLang() {
   document.getElementById('info-title').textContent = L.appInfo;
   document.getElementById('info-back-label').textContent = L.back;
   if (S.side) document.getElementById('side-label').textContent = S.side === 'computer' ? L.computer : L.mobile;
+  // A program can be open while the language changes. The row the hub draws over it is hub chrome, so it has to
+  // change with the rest of the hub - otherwise the only word left in the old language is the way out of the
+  // program, which is the one word a person needs to read.
+  if (S.program) {
+    document.getElementById('program-back-label').textContent = L.back;
+    document.getElementById('program-open-label').textContent = L.openIt;
+    const own = document.getElementById('program-own');
+    if (own && !own.classList.contains('hidden')) {
+      own.innerHTML = `<div class="own-name">${esc(S.program.name || '')}</div><div class="own-line">${esc(L.opensOwnWindow)}</div>`;
+    }
+  }
   paintCounts();
   if (S.feed) renderCatalogue();
 }
@@ -677,7 +688,7 @@ function openProgram(p, url) {
     frame.title = p.name;
     frame.src = url;
   }
-  S.program = { id: p.id, url: url };
+  S.program = { id: p.id, name: p.name, url: url };
   // A new program starts with the way out collapsed to one pill on a phone.
   const vbar = document.querySelector('.viewer-bar');
   if (vbar) { vbar.classList.remove('open-actions'); const mb = document.getElementById('program-more'); if (mb) mb.setAttribute('aria-expanded', 'false'); }
