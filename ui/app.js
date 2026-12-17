@@ -12,6 +12,7 @@ const T = {
     back: 'Catalogue',
     reading: 'reading the feed', ready: 'feed read', failed: 'cannot read the feed',
     live: 'Live', draft: 'Draft', none: 'Not published yet', unread: 'could not read the feed',
+    feedUnread: 'the feed could not be read - a version is missing here, but the program still opens',
     noBuild: 'nothing published yet', noPhoneBuild: 'no phone build yet', noDesktopBuild: 'no desktop build yet',
     webOnly: 'web build only', webOnlyChip: 'web only', forThisComputer: 'build for this computer', noBuildForThisComputer: 'no build for this computer',
     download: 'download',
@@ -45,6 +46,7 @@ const T = {
     back: 'البرامج',
     reading: 'بيقرا الفيد', ready: 'الفيد اتقرا', failed: 'مش قادر يقرا الفيد',
     live: 'لايف', draft: 'مسودة', none: 'لسه متنشرش', unread: 'مش قادر يقرا الفيد',
+    feedUnread: 'الفيد مقروءش - النسخة ناقصة هنا، بس البرنامج بيفتح عادي',
     noBuild: 'لسه مفيش حاجة متنشرة', noPhoneBuild: 'مفيش نسخة موبايل لسه', noDesktopBuild: 'مفيش نسخة كمبيوتر لسه',
     webOnly: 'نسخة ويب بس', webOnlyChip: 'ويب بس', forThisComputer: 'نسخة الكمبيوتر دا', noBuildForThisComputer: 'مفيش نسخة للكمبيوتر دا',
     download: 'تحميل',
@@ -281,11 +283,16 @@ function renderCatalogue() {
   const divider = ready.length && drafts.length ? `<div class="grid-divider"><span>${esc(L.inProgress)}</span></div>` : '';
   // The limit he can see: while the device is offline the catalogue says so, in the hub's own voice,
   // and says what still works. It sits above the cards rather than inside them.
+  // The limit he can see, said once above the cards: offline, or a feed that came back short. A card
+  // with no version then stays quiet rather than claiming the program is not published, and this line
+  // is where the reason lives - one sentence for the list, not the same sentence fourteen times.
   const note = document.getElementById('feednote');
   if (note) {
     const off = typeof navigator !== 'undefined' && navigator.onLine === false;
-    note.textContent = off ? L.offline : '';
-    note.classList.toggle('hidden', !off);
+    const short = !off && feedIncomplete();
+    const text = off ? L.offline : (short ? L.feedUnread : '');
+    note.textContent = text;
+    note.classList.toggle('hidden', !text);
   }
   grid.innerHTML = (ready.join('') + divider + drafts.join('')) || `<p class="small">${esc(L.noneFor)}</p>`;
   // If a mark cannot be read, the card keeps its name and drops the picture. It never
