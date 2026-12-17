@@ -455,14 +455,16 @@ async function showInfo() {
   const products = (S.feed && S.feed.products) || [];
   const canUpdate = S.platform !== 'web' && hub.newest && hub.version && hub.newest !== hub.version;
   const noRelease = hub.release === 'not published';
+  // A row that says "not readable here" about the program's own build is a row that admits it cannot
+  // do its job, and he reads that as a bug in his program. When the build is unknown the row is gone.
+  const buildId = own.build || (hub.commit ? String(hub.commit).slice(0, 7) : null);
   const rows = [
-    infoRow(L.version, (own.version || hub.version || L.unknown)
-      + (noRelease ? `  ·  ${L.noRelease}` : '')
-      + (canUpdate ? `  ·  ${L.update} ${hub.newest}` : '')),
-    infoRow(L.build, own.build || (hub.commit ? String(hub.commit).slice(0, 7) : L.unknown)),
+    // The updater block below says what is available; repeating it here would be one fact twice.
+    infoRow(L.version, (own.version || hub.version || L.unknown) + (noRelease ? `  ·  ${L.noRelease}` : '')),
     infoRow(L.packageId, own.appId || 'group.datum.hub'),
     infoRow(L.thisBuild, own.platform || S.platform)
   ];
+  if (buildId) rows.splice(1, 0, infoRow(L.build, buildId));
   if (S.feed) {
     rows.push(infoRow(L.programsCount, String(products.length)));
     rows.push(infoRow(L.withWeb, String(products.filter(x => x.web).length)));

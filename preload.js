@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('hub', {
   run: id => ipcRenderer.invoke('product:run', id),
   install: (id, platform) => ipcRenderer.invoke('product:install', id, platform),
   openWeb: (id, url) => ipcRenderer.invoke('product:web', id, url),
+  appInfo: () => ipcRenderer.invoke('hub:appinfo'),
   quit: () => ipcRenderer.invoke('hub:quit'),
   fullscreen: () => ipcRenderer.invoke('hub:fullscreen'),
   onProgress: cb => ipcRenderer.on('install:progress', (_e, p) => cb(p)),

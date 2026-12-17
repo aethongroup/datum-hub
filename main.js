@@ -279,6 +279,15 @@ app.whenReady().then(() => {
   ipcMain.on('web:back', () => { if (webWin) webWin.close(); });
   ipcMain.handle('hub:quit', () => app.quit());
   ipcMain.handle('hub:fullscreen', () => { if (win) win.setFullScreen(true); });
+  // What this build is. The panel used to print "not readable here" because nothing on the desktop
+  // side ever answered the question; the version is the app's own, and the build id is what the release
+  // workflow stamped, so a person can say which build they are running.
+  ipcMain.handle('hub:appinfo', () => ({
+    platform: process.platform === 'darwin' ? 'macos' : process.platform,
+    appId: 'group.datum.hub',
+    version: app.getVersion(),
+    build: process.env.BUILD_ID || null
+  }));
   createWindow();
   // In-app updates, the same shape every desktop product here uses: check the shared version route,
   // require the checksum, then hand off. The module reports and this process decides; it never

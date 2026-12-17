@@ -174,8 +174,16 @@ function installUpdater({app, ipcMain, getWindow}) {
     try {
       send(0);
       await downloadFile(info.url, dest, send);
+      // The version route publishes the hash itself; a checksum published elsewhere would be a URL.
+      // Reading a bare hash as a URL is exactly how this failed the first time the button was pressed,
+      // so both shapes are accepted and a hash that is neither is a refusal, not a pass.
       let want = '';
-      try { want = (await getText(info.sha256)).trim().split(/\s+/)[0].toLowerCase(); } catch (e) { want = ''; }
+      const raw = String(info.sha256 || '').trim();
+      try {
+        if (/^https?:\/\//i.test(raw)) want = (await getText(raw)).trim().split(/\s+/)[0].toLowerCase();
+        else want = raw.split(/\s+/)[0].toLowerCase();
+      } catch (e) { want = ''; }
+      if (!/^[0-9a-f]{64}$/.test(want)) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'the release publishes no usable checksum'}; }
       const got = await sha256File(dest);
       if (!want || want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
       send(100);
