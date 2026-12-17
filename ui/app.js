@@ -38,6 +38,7 @@ const T = {
     more: n => 'and ' + n + ' more', credits: 'made by', opens: 'opens',
     upChecking: 'checking for a newer build', upDownloading: 'downloading', upUpdateNow: 'update now',
     upRestarting: 'restarting into', upCurrent: 'this is the newest build',
+    upNoBridge: 'this build carries no updater bridge, so it cannot check for one',
     upFailed: 'the update check failed', upNoRelease: 'no release is published for this build yet',
     upOffline: 'the update check could not reach the network',
     upNoChecksum: 'that release carries no checksum, so nothing was downloaded',
@@ -85,6 +86,7 @@ const T = {
     more: n => 'و' + n + ' كمان', credits: 'من', opens: 'بيفتح',
     upChecking: 'بيدور على نسخة أحدث', upDownloading: 'بينزّل', upUpdateNow: 'حدّث دلوقتي',
     upRestarting: 'بيعيد التشغيل على', upCurrent: 'دي أحدث نسخة',
+    upNoBridge: 'البناء ده مش فيه جسر تحديث، فمش قادر يدور على واحد',
     upFailed: 'فحص التحديث فشل', upNoRelease: 'لسه مفيش ريلز متنشر للبناء دا',
     upOffline: 'فحص التحديث مش قادر يوصل للنت',
     upNoChecksum: 'النسخة دي مفيش معاها checksum، فمحصلش تحميل',
@@ -394,6 +396,7 @@ function updaterBlock(st, canUpdate, hub) {
   if (phase === 'restarting') return line(`${esc(L.upRestarting)} <b>${esc(st.version || '')}</b>`);
   if (phase === 'failed') return `<div class="up"><span class="up-line">${esc(L.upFailed)}</span><span class="up-note">${esc(st.why || '')}</span></div>`;
   if (phase === 'installing') return line(esc(L.upInstaller));
+  if (phase === 'nobridge') return line(esc(L.upNoBridge));
   // The phone: the update is the hub's own release, and Android's install prompt is the one step the
   // app cannot take for him. Both are said before the tap, not after.
   if (phase === 'android') {
@@ -431,7 +434,20 @@ async function updaterStateNow() {
       return { phase: 'report', info: info || {} };
     }
   } catch (e) { return { phase: 'failed', why: String((e && e.message) || e) }; }
-  return { phase: 'web' };
+  // No bridge in this build. 'web' would be a lie on a packaged desktop build: the web build genuinely
+  // has no updater, a desktop build that exposes nothing is MISSING one, and the two need different
+  // sentences and different fixes. On 2026-12-17 the Windows proof read this as 'web' and could not
+  // tell a product with no updater from a product whose bridge did not load.
+  return { phase: 'nobridge' };
+}
+
+// The shell asks on launch and on a schedule. When its answer arrives and the panel is open, redraw it
+// there rather than waiting for a press or for the panel to be reopened.
+if (window.hub && window.hub.update && window.hub.update.onState) {
+  window.hub.update.onState(info => {
+    if (!document.getElementById('updater')) return;
+    showInfo();
+  });
 }
 
 function wireUpdater(host, canUpdate, hub) {

@@ -153,6 +153,54 @@ function logStartup(app, version, platform) {
   hubUpdateLog(app, 'start DATUM hub ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
 }
 
+/* The check has to happen without a press. Until this existed the updater was a button: the shell
+   registered handlers, the renderer asked once when the info panel opened, and nothing asked again.
+   A person who opens the hub and leaves it open was told nothing - which is the opposite of what the
+   product is for, and on 2026-12-17 it is what a Windows proof measured: update.log held one line,
+   "start DATUM hub 1.1.7", and no check ever followed it.
+   This asks on launch and then on a schedule while the app is open, writes every stage to update.log
+   so a run can say which stage it reached instead of only whether the version moved, and pushes the
+   answer to the page so the panel shows it without anyone pressing anything. */
+function startAutoCheck({app, getWindow, everyMinutes = 30, firstDelayMs = 8000}) {
+  let stopped = false;
+  let timer = null;
+  const log = m => { try { hubUpdateLog(app, m); } catch (e) {} };
+  const send = info => {
+    try {
+      const w = getWindow && getWindow();
+      const wc = w && (w.webContents || w);
+      if (wc && !wc.isDestroyed()) wc.send('update:state', info);
+    } catch (e) {}
+  };
+  const once = async () => {
+    if (stopped) return;
+    const route = updateBase() + '/version/' + UPDATE_PRODUCT + '/' + updateOs();
+    log('check ' + route);
+    let info;
+    try { info = await updateCheck(app); }
+    catch (e) { info = {available: false, offline: true, error: String(e && e.message)}; }
+    if (info && info.available) {
+      log('feed ' + info.version + ' ' + (info.file || '') + ' sha256 ' + String(info.sha256 || '').slice(0, 12));
+      log('compare this build ' + app.getVersion() + ' -> ' + info.version + ': newer');
+      log('offer ' + info.version);
+    } else if (info && info.offline) {
+      log('feed unreachable: ' + (info.error || 'no answer'));
+    } else if (info && info.noRelease) {
+      log('feed names no release for this build (' + app.getVersion() + ')');
+    } else {
+      log('compare this build ' + app.getVersion() + ' -> ' + ((info && info.latest) || '?') + ': nothing newer');
+    }
+    send(info || {available: false});
+    if (!stopped) {
+      timer = setTimeout(once, Math.max(1, everyMinutes) * 60000);
+      if (timer.unref) timer.unref();
+    }
+  };
+  timer = setTimeout(once, Math.max(0, firstDelayMs));
+  if (timer.unref) timer.unref();
+  return () => { stopped = true; if (timer) clearTimeout(timer); };
+}
+
 function installUpdater({app, ipcMain, getWindow}) {
   logFor(app);   // built here, from the app the shell has, so a later log call cannot be the first thing that needs one
   ipcMain.handle('update:check', () => updateCheck(app));
@@ -217,4 +265,4 @@ function installUpdater({app, ipcMain, getWindow}) {
   });
 }
 
-module.exports = {logStartup, hubUpdateLog, installUpdater, updateCheck, updateOs, cmpVer, updateBase, UPDATE_BASE: UPDATE_BASE_PROD, UPDATE_PRODUCT};
+module.exports = { logStartup, hubUpdateLog, installUpdater, updateCheck, updateOs, cmpVer, updateBase, UPDATE_BASE: UPDATE_BASE_PROD, UPDATE_PRODUCT, startAutoCheck };;

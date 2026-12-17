@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('hub', {
   update: {
     check: () => ipcRenderer.invoke('update:check'),
     apply: () => ipcRenderer.invoke('update:apply'),
-    onProgress: cb => ipcRenderer.on('update:progress', (_e, p) => cb(p))
+    onProgress: cb => ipcRenderer.on('update:progress', (_e, p) => cb(p)),
+    // The shell asks on launch and on a schedule; this is how the panel hears the answer without
+    // asking itself, which is what makes the notice appear while the app just sits there.
+    onState: cb => ipcRenderer.on('update:state', (_e, s) => cb(s))
   }
 });

@@ -296,6 +296,10 @@ app.whenReady().then(() => {
   const updater = require('./updater.cjs');
   updater.installUpdater({ app, ipcMain, getWindow: () => win });
   try { updater.logStartup(app, app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
+  // Ask on launch, then on a schedule while the app is open. Without this the hub never learns about a
+  // new build unless someone opens the info panel, and "runs its latest live build without him pressing
+  // update anywhere" is not true. Every stage goes to update.log, so a proof can name the stage it reached.
+  try { updater.startAutoCheck({ app, getWindow: () => win, everyMinutes: 30, firstDelayMs: 8000 }); } catch (e) {}
   // Test hook: run the real check in the real app process, print what it reports, exit.
   if (process.env.AETHON_UPDATE_SELFTEST) {
     const fake = process.env.AETHON_UPDATE_SELFTEST === '1' ? null : process.env.AETHON_UPDATE_SELFTEST;
