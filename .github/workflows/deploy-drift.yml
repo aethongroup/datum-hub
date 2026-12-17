@@ -8,8 +8,12 @@ name: deploy drift
 # page at datum-hub-4o8.pages.dev is built, stamped and uploaded by aethon-desktop's hub web job. So
 # the page tracks aethon-desktop main, and comparing it against datum-hub main - as the first version
 # of this check did - reports a commit "not in this repository's history" every hour, forever, which
-# is a red nobody can act on. This moves to comparing against datum-hub main on the day datum-hub
-# deploys itself; DEPLOY_REPO below is the one line that changes.
+# is a red nobody can act on.
+#
+# THE MOVE IS ONE CHANGE, NOT TWO. On the day the deploy moves to datum-hub, this check moves with it
+# in the same change: DEPLOY_REPO below becomes aethongroup/datum-hub. Left behind, it keeps comparing
+# a page datum-hub publishes against aethon-desktop main, which passes while the page is stale - the
+# failure mode this file exists to catch, wearing the check's own badge.
 #
 # When build.json carries a field naming the repository that published it, that field wins over the
 # name below, so the check reads the claim it is checking. A missing field is not a licence to guess:
