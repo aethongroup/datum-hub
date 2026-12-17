@@ -1,9 +1,19 @@
 name: deploy drift
 
-# A fix can land on main and never reach the edge - the deploy job needs repository secrets, and when
+# A fix can land on main and never reach the edge: the deploy job needs repository secrets, and when
 # they are missing it fails in a second while main keeps moving. From every angle except the address,
-# that looks done. This checks the address against main, needs no secrets, and says which commits are
-# on main that the live page does not carry.
+# that looks done. This checks the address against the tip of the repository that publishes it.
+#
+# That repository is not this one. datum-hub has no Cloudflare secret and cannot deploy itself: the
+# page at datum-hub-4o8.pages.dev is built, stamped and uploaded by aethon-desktop's hub web job. So
+# the page tracks aethon-desktop main, and comparing it against datum-hub main - as the first version
+# of this check did - reports a commit "not in this repository's history" every hour, forever, which
+# is a red nobody can act on. This moves to comparing against datum-hub main on the day datum-hub
+# deploys itself; DEPLOY_REPO below is the one line that changes.
+#
+# When build.json carries a field naming the repository that published it, that field wins over the
+# name below, so the check reads the claim it is checking. A missing field is not a licence to guess:
+# it falls back to DEPLOY_REPO, which is written down here rather than inferred.
 on:
   schedule:
     - cron: '17 * * * *'
@@ -12,29 +22,59 @@ on:
 permissions:
   contents: read
 
+env:
+  LIVE_URL: https://datum-hub-4o8.pages.dev/build.json
+  DEPLOY_REPO: aethongroup/aethon-desktop
+
 jobs:
   drift:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: The page must be the tip of main, or say why it is not
+      - name: The page must be the tip of the repository that publishes it, or say how far behind
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          LIVE=$(curl -fsS --max-time 20 "https://datum-hub-4o8.pages.dev/build.json?cb=$(date +%s)" || true)
+          LIVE=$(curl -fsS --max-time 20 "$LIVE_URL?cb=$(date +%s)" || true)
           echo "live build.json: $LIVE"
           SHA=$(printf '%s' "$LIVE" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
-          if [ -z "$SHA" ]; then echo "FAIL: the address served no readable build.json, so nothing can say what is live." >&2; exit 1; fi
-          if git cat-file -e "$SHA^{commit}" 2>/dev/null; then
-            BEHIND=$(git rev-list --count "$SHA..HEAD")
-            if [ "$BEHIND" != "0" ]; then
-              echo "FAIL: the live page is $BEHIND commit(s) behind main. Live $SHA, main $(git rev-parse --short HEAD)." >&2
-              git log --oneline "$SHA..HEAD" | head -10 >&2
-              exit 1
-            fi
-            echo "PASS: the address serves $SHA, which is main."
-          else
-            echo "FAIL: the address serves commit $SHA, which is not in this repository's history." >&2
+          if [ -z "$SHA" ]; then
+            echo "FAIL: the address served no readable build.json, so nothing can say what is live." >&2
             exit 1
           fi
+
+          REPO=$(printf '%s' "$LIVE" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('repository') or d.get('repo') or '')" 2>/dev/null || true)
+          if [ -n "$REPO" ]; then
+            echo "build.json names the repository that published it: $REPO"
+          else
+            REPO="$DEPLOY_REPO"
+            echo "build.json names no repository, so the comparison is against $REPO, the job that publishes this address today."
+          fi
+
+          API="https://api.github.com/repos/$REPO"
+          STATUS=$(curl -s -o /tmp/commit.json -w '%{http_code}' --max-time 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/commits/$SHA")
+          if [ "$STATUS" != "200" ]; then
+            echo "FAIL: could not read commit $SHA from $REPO (HTTP $STATUS). This says nothing about whether the page is current." >&2
+            head -c 400 /tmp/commit.json >&2 || true
+            exit 1
+          fi
+
+          STATUS=$(curl -s -o /tmp/compare.json -w '%{http_code}' --max-time 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/compare/$SHA...main")
+          if [ "$STATUS" != "200" ]; then
+            echo "FAIL: could not compare $SHA against $REPO main (HTTP $STATUS). This says nothing about whether the page is current." >&2
+            head -c 400 /tmp/compare.json >&2 || true
+            exit 1
+          fi
+
+          BEHIND=$(jq -r '.ahead_by' /tmp/compare.json)
+          STATE=$(jq -r '.status' /tmp/compare.json)
+          echo "main is ahead of the live commit by $BEHIND (compare status: $STATE)"
+
+          if [ "$BEHIND" = "0" ]; then
+            echo "PASS: the address serves $SHA, which is the tip of $REPO main."
+            exit 0
+          fi
+
+          echo "FAIL: the live page is $BEHIND commit(s) behind $REPO main. Live $SHA ($STATE)." >&2
+          jq -r '.commits[:10][]|"  "+(.sha[0:9])+" "+(.commit.message|split("\n")[0])' /tmp/compare.json >&2
+          exit 1
