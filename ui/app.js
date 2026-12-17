@@ -236,17 +236,20 @@ function actionsFor(p, side) {
   // cannot be opened - no live web build - the download IS the card's action, and it stays the loud one.
   const get = (plat, label, primary) => `<button class="${primary ? 'btn' : 'btn sub'}" data-act="${plat === 'android' ? 'install' : 'download'}" data-id="${p.id}" data-plat="${plat}">${esc(label)}</button>`;
   if (side === 'computer' && onWeb) {
-    // The sentence names the device he is actually on. On a phone a computer program cannot run;
-    // on a computer it can, so it offers the build for that computer and the live build beside it.
+    // The sentence names the device he is actually on. On a phone a computer program cannot run, so
+    // the card offers the live build and nothing else.
+    const openQuiet = p.web ? `<button class="btn sub" data-act="open" data-id="${p.id}">${esc(L.openWeb)}</button>` : '';
     if (phoneUA) return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${open}` : '');
     const here = thisComputer();
     const pb = here ? p.builds[here] : null;
-    // If the status line above already says there is no desktop build, saying it again here is an
-    // echo. It is only new information when a build exists but not for this computer.
-    const head = pb
-      ? `<span class="small">${esc(L.forThisComputer)}</span>`
-      : (p.desktop ? `<span class="small">${esc(L.noBuildForThisComputer)}</span>` : '');
-    return head + (p.web ? ` ${open}` : '') + (pb ? ` ${get(here, L.download, !p.web)}` : '');
+    // On the Computer side the computer program is what the card is for, so it is the loud control and
+    // the live web build is the quiet one beside it. It used to be the other way round, which is why he
+    // said "these are not computer applications": fourteen cards each leading with a website in a frame.
+    if (pb) return `${get(here, `${L.download} ${pb.version}`, true)}${p.web ? ` ${openQuiet}` : ''}`;
+    // No build for this machine, or none at all: say which, plainly, and keep the web build as the
+    // second thing rather than dressing it up as the first.
+    const why = p.desktop ? L.noBuildForThisComputer : L.noDesktopBuild;
+    return `<span class="small">${esc(why)}</span>${p.web ? ` ${openQuiet}` : ''}`;
   }
   if (side === 'mobile' && onWeb) {
     const mb = p.mobile;
@@ -584,6 +587,9 @@ function openProgram(p, url) {
     frame.src = url;
   }
   S.program = { id: p.id, url: url };
+  // A new program starts with the way out collapsed to one pill on a phone.
+  const vbar = document.querySelector('.viewer-bar');
+  if (vbar) { vbar.classList.remove('open-actions'); const mb = document.getElementById('program-more'); if (mb) mb.setAttribute('aria-expanded', 'false'); }
   document.getElementById('catalogue').classList.add('hidden');
   document.getElementById('viewer').classList.remove('hidden');
 }
@@ -610,6 +616,12 @@ document.getElementById('pick-mobile').addEventListener('click', () => enter('mo
 document.getElementById('back').addEventListener('click', backToEntry);
 document.getElementById('info').addEventListener('click', showInfo);
 document.getElementById('program-back').addEventListener('click', closeProgram);
+// The phone's single pill: tap to reveal the two actions, and collapse again as soon as one is taken.
+document.getElementById('program-more').addEventListener('click', () => {
+  const bar = document.querySelector('.viewer-bar');
+  const open = bar.classList.toggle('open-actions');
+  document.getElementById('program-more').setAttribute('aria-expanded', open ? 'true' : 'false');
+});
 document.getElementById('program-open').addEventListener('click', ev => {
   const url = ev.currentTarget.dataset.url;
   if (!url) return;

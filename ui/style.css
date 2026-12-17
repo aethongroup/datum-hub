@@ -177,9 +177,49 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
 .viewer-bar{flex:0 0 auto;border-bottom:1px solid var(--line)}
 .viewer-body{flex:1;position:relative;background:#0b0d12;overflow:hidden}
 #program-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#program-more{display:none}
 .viewer-own{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;text-align:center}
 .own-name{font-size:26px;font-weight:700;letter-spacing:.04em;color:#f4f7fb}
 .own-line{font-size:14px;color:var(--muted);max-width:30ch;line-height:1.5}
+/* On a phone the opened program owns the screen. Measured on his device 2026-12-17: a 720x1600 phone
+   in landscape is about 1600x650 of viewport, and a bar that costs 80px of that, on top of the framed
+   page's own header and its scrollbars, is why he said the app should cover the whole screen. So on a
+   touch device the bar stops being a strip in the layout and becomes a floating way out drawn over the
+   app, and the frame takes the whole viewport including the safe areas. A desktop window keeps the bar
+   exactly as it was: he did not complain about it. */
+@media (pointer: coarse){
+  .viewer-body{position:fixed;inset:0;z-index:10}
+  /* At the bottom, not the top: every program has its own header along the top of the frame, and a
+     floating control there covers the program's own name and controls. At the bottom it covers the end
+     of a list instead, which scrolls away. */
+  .viewer-bar{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:20;min-height:0;border-bottom:0;
+    background:transparent;pointer-events:none;
+    padding:8px calc(12px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+  .viewer-bar > *{pointer-events:auto}
+  /* Bottom-right: the smallest change that stops the way out covering anything a person came to read.
+     The left of the last row is where a list starts, the right is where it ends and where the framed
+     page's own scrollbar already takes the space. In Arabic the bar flips, so this lands bottom-left,
+     which is the same corner for a right-to-left reader. */
+  .viewer-bar{justify-content:flex-end}
+  .viewer-bar .catalogue-title{display:none}
+  #program-back,#program-open{background:rgba(8,9,12,.74);border-color:rgba(255,255,255,.24);
+    box-shadow:0 6px 20px rgba(0,0,0,.35)}
+}
+/* Under 480px wide there is no scrollbar gutter to hide in, so the two chips become one pill: the way
+   out. "open it" is a desktop control - on a phone the hub is already the browser - and giving it up
+   here is what buys back the corner of the screen the two chips were covering. */
+@media (pointer: coarse) and (max-width:479px){
+  /* One pill that expands: the default is a single small pill in the corner, and tapping it reveals the
+     two actions it stands for. Two chips cost more of a 390px screen than a phone can spare, and the
+     reason someone taps "open it" on a phone - the program without the hub around it - is worth a tap. */
+  .viewer-bar{gap:6px}
+  #program-back,#program-open{display:none}
+  #program-more{display:inline-flex;padding:10px 16px;border-radius:999px;background:rgba(8,9,12,.74);
+    border-color:rgba(255,255,255,.24);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .viewer-bar.open-actions #program-back,.viewer-bar.open-actions #program-open{display:inline-flex}
+  /* Expanded, the pill is gone: the two actions are the pill, and either of them closes it. */
+  .viewer-bar.open-actions #program-more{display:none}
+}
 @media (max-width:520px){
   .viewer-bar .catalogue-title{font-size:14px}
   #program-back{padding:9px 12px}

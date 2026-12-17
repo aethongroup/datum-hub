@@ -57,6 +57,9 @@
       <button id="program-back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="program-back-label">Catalogue</span></button>
       <div class="catalogue-title"><span id="program-name"></span></div>
       <button id="program-open" class="ghost hidden" type="button"><span id="program-open-label">open it</span></button>
+      <!-- On a phone the way out is one pill that expands, so this is the pill. Hidden above 480px, where
+           the two controls sit side by side and there is room for both. -->
+      <button id="program-more" class="ghost" type="button" aria-expanded="false"><span id="program-more-label">&#8943;</span></button>
     </header>
     <div class="viewer-body" id="viewer-body">
       <iframe id="program-frame" title="" src="about:blank"></iframe>
