@@ -11,7 +11,7 @@ const T = {
     foot: 'every program at its newest live build',
     back: 'Catalogue',
     reading: 'reading the feed', ready: 'feed read', failed: 'cannot read the feed',
-    live: 'Live', draft: 'Draft', none: 'Not published yet',
+    live: 'Live', draft: 'Draft', none: 'Not published yet', unread: 'could not read the feed',
     noBuild: 'nothing published yet', noPhoneBuild: 'no phone build yet', noDesktopBuild: 'no desktop build yet',
     webOnly: 'web build only', webOnlyChip: 'web only', forThisComputer: 'build for this computer', noBuildForThisComputer: 'no build for this computer',
     download: 'download',
@@ -44,7 +44,7 @@ const T = {
     foot: 'كل برنامج بآخر نسخة لايف',
     back: 'البرامج',
     reading: 'بيقرا الفيد', ready: 'الفيد اتقرا', failed: 'مش قادر يقرا الفيد',
-    live: 'لايف', draft: 'مسودة', none: 'لسه متنشرش',
+    live: 'لايف', draft: 'مسودة', none: 'لسه متنشرش', unread: 'مش قادر يقرا الفيد',
     noBuild: 'لسه مفيش حاجة متنشرة', noPhoneBuild: 'مفيش نسخة موبايل لسه', noDesktopBuild: 'مفيش نسخة كمبيوتر لسه',
     webOnly: 'نسخة ويب بس', webOnlyChip: 'ويب بس', forThisComputer: 'نسخة الكمبيوتر دا', noBuildForThisComputer: 'مفيش نسخة للكمبيوتر دا',
     download: 'تحميل',
@@ -140,7 +140,15 @@ function setFeedState(kind, text) {
   document.getElementById('feed-text').textContent = text;
 }
 
+// A feed that came back with a source missing cannot say a program is not published: absence of data
+// is not absence of the program. When any source failed, a card with no build says exactly that, and
+// carries no chip, because a chip is a fact from the feed.
+function feedIncomplete() {
+  return !!((S.feed && S.feed.errors) || []).length;
+}
+
 function statusOf(p) {
+  if (!p.newest && feedIncomplete()) return { key: '', cls: '' };
   // A web build that is live is published: the chip says what this program actually has.
   if (!p.newest) return p.web ? { key: 'webOnlyChip', cls: 'none' } : { key: 'none', cls: 'none' };
   return p.site ? { key: 'live', cls: 'live' } : { key: 'draft', cls: 'draft' };
@@ -157,6 +165,8 @@ function versionLine(p, side) {
     if (other) return `<span class="warnline">${esc(missing)}</span> · ${esc(side === 'computer' ? L.mobile : L.computer)} <b class="num">${esc(other.version)}</b>`;
     // A program with only a web build says so once: the chip carries it, so this line stays empty.
     if (p.web) return '';
+    // Not "nothing published": the feed came back short, so what is missing is the reading, not the program.
+    if (feedIncomplete()) return `<span class="warnline">${esc(L.unread)}</span>`;
     return `<span class="warnline">${esc(L.noBuild)}</span>`;
   }
   const live = `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
@@ -210,7 +220,7 @@ function actionsFor(p, side) {
       const note = (!phoneUA && mb) ? ` <span class="small">${esc(L.phoneBuildHere)} · <b class="num">${esc(mb.version)}</b></span>` : '';
       return open + (mb ? ` ${get('android', `${L.download} ${mb.version}`, false)}` : '') + note;
     }
-    if (!mb) return `<span class="small">${esc(L.noBuild)}</span>`;
+    if (!mb) return feedIncomplete() ? '' : `<span class="small">${esc(L.noBuild)}</span>`;
     return get('android', `${L.install} ${mb.version}`, true);
   }
   if (side === 'computer' && onPhone) {
@@ -227,12 +237,12 @@ function actionsFor(p, side) {
     } else {
       if (p.web) out.push(open);
       if (b) out.push(get(b.platform, `${L.download} ${b.version}`, !p.web));
-      if (!b && !p.web) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
+      if (!b && !p.web && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
     }
   } else {
     if (p.web) out.push(open);
     if (b) out.push(get('android', `${L.download} ${b.version}`, !p.web));
-    if (!b && !p.web) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
+    if (!b && !p.web && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
   }
   if (busy) out.push(`<span class="small">${esc(busy)}</span>`);
   return out.join(' ');
@@ -243,7 +253,7 @@ function card(p, side) {
   const s = statusOf(p);
   const icon = p.icon ? `<img class="icon" src="${esc(p.icon)}" alt="" />` : '';
   return `<article class="card" data-id="${p.id}">
-    <div class="card-head">${icon}<span class="name">${esc(p.name)}</span><span class="chip ${s.cls}">${esc(L[s.key])}</span></div>
+    <div class="card-head">${icon}<span class="name">${esc(p.name)}</span>${s.key ? `<span class="chip ${s.cls}">${esc(L[s.key])}</span>` : ''}</div>
     ${versionLine(p, side) ? `<div class="ver">${versionLine(p, side)}</div>` : ''}
     <div class="actions">${actionsFor(p, side)}</div>
   </article>`;

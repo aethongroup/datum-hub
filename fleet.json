@@ -26,7 +26,7 @@
         "ident-"
       ],
       "site": true,
-      "web": null,
+      "web": "https://ident-web.pages.dev",
       "icon": "https://sentrix.aethongroup.workers.dev/icon-192.png"
     },
     {
