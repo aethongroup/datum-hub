@@ -13,6 +13,17 @@ permissions:
   contents: read
 
 concurrency:
+  # What this group actually does, read from GitHub's own concurrency docs on 2026-12-17:
+  # one run in the group runs at a time, and by default only ONE run can be pending. A newer
+  # arrival does not queue behind the pending run - it cancels it and takes its place. So a
+  # "pending" run holds a slot, not a queue position, and the next push or dispatch in the group
+  # can displace it at any moment; it then ends cancelled with no jobs ever created.
+  # Order is first-in-first-out by the time each run started waiting on the group, and the docs
+  # say that order is not guaranteed. The API reports a run's status but not its place in the
+  # group, so a lane cannot tell before it waits whether it is the run that will start; only a
+  # cancelled run with zero jobs tells it afterwards. A group that must hold more than one
+  # waiting run needs queue: max (up to 100, FIFO), which cannot be combined with
+  # cancel-in-progress: true.
   group: hub-web-${{ github.ref }}
   cancel-in-progress: false
 
