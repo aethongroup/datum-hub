@@ -184,3 +184,56 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
   .viewer-bar .catalogue-title{font-size:14px}
   #program-back{padding:9px 12px}
 }
+
+/* ---- The button, as he chose it: treatment 5, التدرّج, the gradient with real depth.
+   Taken from the Al-Hayat Room implementation (alhayat-room/app/styles.css, [data-btns="5"]) rather
+   than rewritten: the same two-stop 135deg gradient, the same drop shadow, the same 3px press and the
+   same disabled state. Only the hue is DATUM's - --h is the blue of the company mark (#3f5fd8), so the
+   gradient runs from that blue into the indigo 24 degrees round the wheel, exactly the way the mint
+   runs into the teal there. */
+:root{
+  --h:228; --s:66%; --l:66%;
+  --ink-on-accent:#060B18;
+  --hair:rgba(255,255,255,.14);
+  --s1:rgba(255,255,255,.04); --s2:rgba(255,255,255,.06);
+  --s3:rgba(255,255,255,.09); --s4:rgba(255,255,255,.12);
+}
+.btn{
+  background:linear-gradient(135deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%));
+  color:var(--ink-on-accent);border:0;border-radius:16px;font-weight:800;
+  box-shadow:0 8px 20px hsl(var(--h) 65% 38% / .45);
+  transition:transform .09s ease,box-shadow .09s ease,background .09s ease;
+}
+/* no hover repaint: the treatment has none, and the old rule would paint a flat grey over the gradient */
+.btn:hover{background:linear-gradient(135deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%))}
+.btn:active{
+  transform:translateY(3px);
+  box-shadow:0 2px 6px hsl(var(--h) 65% 38% / .38);
+  background:linear-gradient(135deg,hsl(var(--h) 68% 54%),hsl(calc(var(--h) + 24) 64% 38%));
+}
+.btn.sub{
+  background:linear-gradient(180deg,var(--s4),var(--s1));
+  color:rgba(238,241,246,.82);border:1px solid var(--hair);font-weight:700;box-shadow:none;
+}
+.btn.sub:hover{background:linear-gradient(180deg,var(--s4),var(--s1))}
+.btn.sub:active{
+  transform:translateY(2px);box-shadow:none;
+  background:linear-gradient(180deg,var(--s3),rgba(255,255,255,.04));
+}
+/* Measured, not assumed: the treatment transitions over 90ms, so a computed-style read taken
+   right after a button is disabled still reports the old shadow and the old gradient. Wait out
+   the transition before checking these values, or you will conclude the rule never applied. */
+.card .btn[disabled], .card .btn:disabled, .btn[disabled], .btn:disabled{
+  background-color:rgba(255,255,255,.06);background-image:none;
+  color:rgba(238,241,246,.55);box-shadow:none;transform:none;
+  border:1px solid var(--line);opacity:1;cursor:default;
+}
+
+/* ---- The honest limit, in the hub's own voice.
+   A program opens from its live build, so it needs the network at the moment it opens. The hub says
+   that once where he can read it (app info), and again only when it is true (the offline line above
+   the catalogue), so nothing about it is a surprise discovered later. */
+.offline-line{margin:0 18px 14px;padding:10px 12px;border-radius:12px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);color:rgba(238,241,246,.72);
+  font-size:13px;line-height:1.45}
+.info-note{margin:10px 0 0;color:rgba(238,241,246,.62);font-size:13px;line-height:1.5;max-width:52ch}

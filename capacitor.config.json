@@ -2,6 +2,10 @@
   "appId": "group.datum.hub",
   "appName": "DATUM",
   "webDir": "ui",
+  "server": {
+    "url": "https://datum-hub-4o8.pages.dev",
+    "cleartext": false
+  },
   "android": {
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false

@@ -15,6 +15,7 @@ const T = {
     noBuild: 'nothing published yet', noPhoneBuild: 'no phone build yet', noDesktopBuild: 'no desktop build yet',
     webOnly: 'web build only', webOnlyChip: 'web only', forThisComputer: 'build for this computer', noBuildForThisComputer: 'no build for this computer',
     download: 'download',
+    open: 'Open',
     installed: 'installed', liveVer: 'live',
     run: 'Run', update: 'Update to', install: 'Install', web: 'web',
     unknownVer: 'version unreadable', stale: 'was installed, no longer on this machine',
@@ -27,7 +28,9 @@ const T = {
     registry: 'registry', bundled: 'bundled copy', remote: 'from the repo',
     noneFor: 'nothing published for this side yet',
     appInfo: 'App info', version: 'version', build: 'build', packageId: 'package', thisBuild: 'this build',
-    openIt: 'open it', runsOnItsOwn: 'this one runs on its own page - the hub cannot show it inside itself',
+    openIt: 'open it', opensOwnWindow: 'opens in its own window',
+    offline: 'offline - this is what the hub last read; a program needs the network to open',
+    needsNet: 'a program opens from its live build, so it needs the network each time it opens',
     what: 'what it is', whatText: 'every DATUM program at its newest live build, in one program',
     programsCount: 'programs', withWeb: 'with a live web build', withPhone: 'with a phone build', withDesktop: 'with a computer build',
     unknown: 'not readable here', credits: 'made by', opens: 'opens',
@@ -45,6 +48,7 @@ const T = {
     noBuild: 'لسه مفيش حاجة متنشرة', noPhoneBuild: 'مفيش نسخة موبايل لسه', noDesktopBuild: 'مفيش نسخة كمبيوتر لسه',
     webOnly: 'نسخة ويب بس', webOnlyChip: 'ويب بس', forThisComputer: 'نسخة الكمبيوتر دا', noBuildForThisComputer: 'مفيش نسخة للكمبيوتر دا',
     download: 'تحميل',
+    open: 'افتح',
     installed: 'المتسطب', liveVer: 'اللايف',
     run: 'شغّل', update: 'حدّث لـ', install: 'سطّب', web: 'ويب',
     unknownVer: 'النسخة مش مقروءة', stale: 'كان متسطب، مش موجود على الجهاز',
@@ -57,7 +61,9 @@ const T = {
     registry: 'السجل', bundled: 'نسخة جوه البرنامج', remote: 'من الريبو',
     noneFor: 'مفيش حاجة متنشرة للناحية دي',
     appInfo: 'معلومات التطبيق', version: 'النسخة', build: 'البناء', packageId: 'الباكدج', thisBuild: 'البناء دا',
-    openIt: 'افتحه', runsOnItsOwn: 'البرنامج دا بيفتح في صفحته - الهب مش قادر يعرضه جواه',
+    openIt: 'افتحه', opensOwnWindow: 'بيفتح في نافذته',
+    offline: 'مش متصل - دا آخر حاجة الهب قراها؛ والبرنامج محتاج نت عشان يفتح',
+    needsNet: 'البرنامج بيفتح من نسخته اللايف، فمحتاج نت كل مرة يفتح فيها',
     what: 'بيعمل ايه', whatText: 'كل برامج DATUM بآخر نسخة لايف، في برنامج واحد',
     programsCount: 'برنامج', withWeb: 'لهم نسخة ويب لايف', withPhone: 'لهم نسخة موبايل', withDesktop: 'لهم نسخة كمبيوتر',
     unknown: 'مش مقروء من هنا', credits: 'من', opens: 'بيفتح',
@@ -161,7 +167,7 @@ function versionLine(p, side) {
   }
   if (side === 'computer' && st.stale) return `${esc(L.liveVer)} ${live} <span class="gap">· ${esc(L.stale)}</span>`;
   // The mobile card's Install button carries the version, so this line gives the date only.
-  if (side === 'mobile') return `${esc(L.liveVer)} · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
+  if (side === 'mobile') return `${esc(L.liveVer)} <b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
   return `${esc(L.liveVer)} ${live}`;
 }
 
@@ -174,19 +180,21 @@ function actionsFor(p, side) {
   const onPhone = S.platform === 'android';
   const onWeb = S.platform === 'web';
   // A phone is a phone by its user agent, and also when it is narrow and touch-driven: a browser that
-  // reports a desktop agent at 389px is still a phone to the person holding it, and telling that person
-  // to "open this page on the phone" is the one sentence they will read, eleven times.
+  // reports a desktop agent at 389px is still a phone to the person holding it.
   const phoneUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
     || ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(max-width: 820px)').matches);
+  // The card's first control opens the program inside the hub. There is nothing to install first: the
+  // hub carries the live build and shows it under its own bar. A download, where one exists, is the
+  // quiet control beside it - the standalone app is still how a person gets the real thing on a phone,
+  // but it is not what a card asks him to do.
+  const open = p.web ? `<button class="btn" data-act="open" data-id="${p.id}">${esc(L.open)}</button>` : '';
+  // Where the program can be opened there is nothing to install, so a download is quiet. Where it
+  // cannot be opened - no live web build - the download IS the card's action, and it stays the loud one.
+  const get = (plat, label, primary) => `<button class="${primary ? 'btn' : 'btn sub'}" data-act="${plat === 'android' ? 'install' : 'download'}" data-id="${p.id}" data-plat="${plat}">${esc(label)}</button>`;
   if (side === 'computer' && onWeb) {
     // The sentence names the device he is actually on. On a phone a computer program cannot run;
-    // on a computer it can, so it offers the build for that computer and the live web build.
-    if (phoneUA) {
-      // The line above already carries the version; saying it again here made the card state one
-      // fact twice, so this line says only what cannot happen on this device.
-      return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web
-        ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
-    }
+    // on a computer it can, so it offers the build for that computer and the live build beside it.
+    if (phoneUA) return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${open}` : '');
     const here = thisComputer();
     const pb = here ? p.builds[here] : null;
     // If the status line above already says there is no desktop build, saying it again here is an
@@ -194,27 +202,19 @@ function actionsFor(p, side) {
     const head = pb
       ? `<span class="small">${esc(L.forThisComputer)}</span>`
       : (p.desktop ? `<span class="small">${esc(L.noBuildForThisComputer)}</span>` : '');
-    return head +
-      (pb ? ` <button class="btn" data-act="download" data-id="${p.id}" data-plat="${here}">${esc(L.download)}</button>` : '') +
-      (p.web ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
+    return head + (p.web ? ` ${open}` : '') + (pb ? ` ${get(here, L.download, !p.web)}` : '');
   }
   if (side === 'mobile' && onWeb) {
     const mb = p.mobile;
-    if (!mb) {
-      // The version line already says what this one is; here it only offers what exists.
-      return p.web ? `<button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>`
-        : `<span class="small">${esc(L.noBuild)}</span>`;
+    if (p.web) {
+      const note = (!phoneUA && mb) ? ` <span class="small">${esc(L.phoneBuildHere)} · <b class="num">${esc(mb.version)}</b></span>` : '';
+      return open + (mb ? ` ${get('android', `${L.download} ${mb.version}`, false)}` : '') + note;
     }
-    if (!phoneUA) {
-      return `<span class="small">${esc(L.phoneBuildHere)} · <b class="num">${esc(mb.version)}</b></span>` + (p.web
-        ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
-    }
-    return `<button class="btn" data-act="install" data-id="${p.id}" data-plat="android">${esc(L.install)} ${esc(mb.version)}</button>` +
-      (p.web ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
+    if (!mb) return `<span class="small">${esc(L.noBuild)}</span>`;
+    return get('android', `${L.install} ${mb.version}`, true);
   }
   if (side === 'computer' && onPhone) {
-    return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web
-      ? ` <button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>` : '');
+    return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${open}` : '');
   }
   if (side === 'computer') {
     if (st.installed && b) {
@@ -223,17 +223,19 @@ function actionsFor(p, side) {
         ? `<button class="btn" data-act="install" data-id="${p.id}" data-plat="${b.platform}">${esc(L.update)} ${esc(b.version)}</button>`
         : `<button class="btn" data-act="run" data-id="${p.id}">${esc(L.run)}</button>`);
       if (newer) out.push(`<button class="btn sub" data-act="run" data-id="${p.id}">${esc(L.run)}</button>`);
-    } else if (b) {
-      out.push(`<button class="btn" data-act="install" data-id="${p.id}" data-plat="${b.platform}">${esc(L.install)} ${esc(b.version)}</button>`);
+      if (p.web) out.push(open);
+    } else {
+      if (p.web) out.push(open);
+      if (b) out.push(get(b.platform, `${L.download} ${b.version}`, !p.web));
+      if (!b && !p.web) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
     }
   } else {
-    if (b) out.push(`<button class="btn" data-act="install" data-id="${p.id}" data-plat="android">${esc(L.install)} ${esc(b.version)}</button>`);
-    if (!b && p.web) out.push(`<button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>`);
+    if (p.web) out.push(open);
+    if (b) out.push(get('android', `${L.download} ${b.version}`, !p.web));
     if (!b && !p.web) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
   }
-  if (p.web) out.push(`<button class="btn sub" data-act="web" data-id="${p.id}" data-url="${esc(p.web)}">${esc(L.web)}</button>`);
   if (busy) out.push(`<span class="small">${esc(busy)}</span>`);
-  return out.join('');
+  return out.join(' ');
 }
 
 function card(p, side) {
@@ -267,6 +269,14 @@ function renderCatalogue() {
   const ready = products.filter(p => !isDraft(p)).map(p => card(p, side));
   const drafts = products.filter(isDraft).map(p => card(p, side));
   const divider = ready.length && drafts.length ? `<div class="grid-divider"><span>${esc(L.inProgress)}</span></div>` : '';
+  // The limit he can see: while the device is offline the catalogue says so, in the hub's own voice,
+  // and says what still works. It sits above the cards rather than inside them.
+  const note = document.getElementById('feednote');
+  if (note) {
+    const off = typeof navigator !== 'undefined' && navigator.onLine === false;
+    note.textContent = off ? L.offline : '';
+    note.classList.toggle('hidden', !off);
+  }
   grid.innerHTML = (ready.join('') + divider + drafts.join('')) || `<p class="small">${esc(L.noneFor)}</p>`;
   // If a mark cannot be read, the card keeps its name and drops the picture. It never
   // substitutes initials, because a made-up badge next to a real name reads as sloppy.
@@ -332,6 +342,7 @@ async function showInfo() {
   }
   body.innerHTML = `<div class="info-name">DATUM</div>
     <div class="info-what">${esc(L.whatText)}</div>
+    <div class="info-note">${esc(L.needsNet)}</div>
     <div class="info-rows">${rows.join('')}</div>
     <div class="info-credit">${esc(L.credits)} DATUM Technology Group</div>`;
 }
@@ -358,7 +369,7 @@ function openProgram(p, url) {
     frame.classList.add('hidden');
     frame.removeAttribute('src');
     own.classList.remove('hidden');
-    own.innerHTML = `<div class="own-name">${esc(p.name)}</div><div class="own-line">${esc(L.runsOnItsOwn)}</div>`;
+    own.innerHTML = `<div class="own-name">${esc(p.name)}</div><div class="own-line">${esc(L.opensOwnWindow)}</div>`;
     openBtn.classList.remove('hidden');
     openBtn.dataset.url = url;
   } else {
@@ -410,7 +421,7 @@ document.getElementById('grid').addEventListener('click', async ev => {
   const { act, id, plat, url } = btn.dataset;
   const p = S.feed.products.find(x => x.id === id);
   if (!p) return;
-  if (act === 'web') { openProgram(p, url || p.web); return; }
+  if (act === 'open' || act === 'web') { openProgram(p, url || p.web); return; }
   if (act === 'download') {
     const r = await (window.hub.download ? window.hub.download(id, plat) : { ok: false, error: 'not available here' });
     S.busy[id] = r.ok ? (r.note || t().downloading) : r.error;
@@ -434,6 +445,9 @@ window.hub.onProgress(p => {
   S.busy[p.productId] = `${t().downloading} ${p.version || ''} ${pct}`.trim();
   renderCatalogue();
 });
+
+window.addEventListener('online', () => { if (S.side) renderCatalogue(); });
+window.addEventListener('offline', () => { if (S.side) renderCatalogue(); });
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
