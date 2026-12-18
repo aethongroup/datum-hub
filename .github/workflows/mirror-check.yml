@@ -1,0 +1,88 @@
+name: the mirror carries the same files
+
+# datum.it-plus.site is a static copy of datumhq.pages.dev. It is a copy and not a second deployment:
+# sign-in, forms and the waitlist only work on the Cloudflare site, and the mirror is not expected to
+# grow them.
+#
+# What the mirror must carry is the files. On 2026-12-18 its /datum-account.js was twelve hours and five
+# functions behind the live one (35,482 bytes against 45,957, missing S, Tw, applyForm, armPress and
+# langDeclared) and nothing said so: the check that compares them lives in a private repository where
+# no job can start at all, because Actions on private repositories is billing-blocked for this account.
+# A red that means "could not start" measured nothing for twelve hours and hid a real drift underneath.
+#
+# So the comparison lives here: a public repository, two public addresses, no secret, no private code.
+# The addresses are the check's whole input, which is why it can run where nothing else can.
+#
+# A file in FILES is expected to be byte-identical on both hosts, because the mirror serves it as it is.
+# A page in PAGES is not: the mirror rewrites links, so its HTML differs by design. A page is reported
+# and never failed on - a check that fails on a difference it knows to be legitimate is a red nobody
+# reads, and this repository already has one lesson in that.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ORIGINAL: https://datumhq.pages.dev
+  MIRROR: https://datum.it-plus.site
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The files the mirror copies are the files the site serves
+        run: |
+          set -uo pipefail
+          FILES="/datum-account.js /aethon-splash.js /i18n-dir.v1.js /manifest.webmanifest /fonts/fonts.css"
+          PAGES="/ /install/"
+          fail=0
+          work=$(mktemp -d)
+
+          fetch() { # url out -> prints "status bytes sha"
+            local code bytes sha
+            code=$(curl -sS --max-time 25 -o "$2" -w '%{http_code}' "$1" 2>/dev/null) || code=ERR
+            bytes=$(wc -c <"$2" 2>/dev/null || echo 0)
+            sha=$(sha256sum "$2" 2>/dev/null | cut -c1-16)
+            printf '%s %s %s' "${code:-ERR}" "$bytes" "${sha:--}"
+          }
+
+          printf '%-28s %-22s %-22s %s\n' path "original" "mirror" verdict
+          for p in $FILES; do
+            a=$(fetch "$ORIGINAL$p" "$work/orig"); b=$(fetch "$MIRROR$p" "$work/mirr")
+            set -- $a; acode=$1; asha=$3; abytes=$2
+            set -- $b; bcode=$1; bsha=$3; bbytes=$2
+            verdict="same"
+            if [ "$acode" != "200" ]; then verdict="FAIL: the original answers $acode for $p, so there is nothing to compare against"; fail=1
+            elif [ "$bcode" != "200" ]; then verdict="FAIL: the mirror answers $bcode for $p and the site serves it"; fail=1
+            elif [ "$asha" != "$bsha" ]; then verdict="FAIL: the mirror serves a different $p"; fail=1
+            fi
+            printf '%-28s %-22s %-22s %s\n' "$p" "$acode/$abytes/$asha" "$bcode/$bbytes/$bsha" "$verdict"
+            if [ "$asha" != "$bsha" ] && [ "$acode" = "200" ] && [ "$bcode" = "200" ]; then
+              # The size difference is reported and nothing is concluded from it. A different hash says
+              # the two copies are not the same file; only the content says which one is newer, and a
+              # check that guesses that from a byte count would be right most of the time and wrong
+              # exactly when someone needs it.
+              if [ "$abytes" -ge "$bbytes" ]; then echo "  the site's copy is $((abytes-bbytes)) bytes larger"
+              else echo "  the mirror's copy is $((bbytes-abytes)) bytes larger"; fi
+            fi
+          done
+
+          for p in $PAGES; do
+            a=$(fetch "$ORIGINAL$p" "$work/orig"); b=$(fetch "$MIRROR$p" "$work/mirr")
+            set -- $a; acode=$1; abytes=$2
+            set -- $b; bcode=$1; bbytes=$2
+            verdict="reported, not compared: the mirror rewrites links"
+            if [ "$acode" != "200" ] || [ "$bcode" != "200" ]; then
+              verdict="FAIL: page missing on one side (site $acode, mirror $bcode)"; fail=1
+            fi
+            printf '%-28s %-22s %-22s %s\n' "$p" "$acode/$abytes" "$bcode/$bbytes" "$verdict"
+          done
+
+          if [ "$fail" != "0" ]; then
+            echo "FAIL: the mirror does not carry what the site serves. Refresh the mirror's copy; do not teach the mirror to sign anyone in." >&2
+            exit 1
+          fi
+          echo "PASS: every file the mirror copies is the file the site serves."
