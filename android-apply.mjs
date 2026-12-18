@@ -5,8 +5,72 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/* Registering an app-local plugin happens in the activity's own onCreate, BEFORE super.onCreate:
+   Capacitor builds its bridge inside BridgeActivity.onCreate, and a plugin registered after that call is
+   not in the bridge the app starts with. The first version of this script inserted it after super.onCreate,
+   and it had no branch at all for the shape Capacitor 6 actually generates -
+   `public class MainActivity extends BridgeActivity {}` with no onCreate - so the hub's Android build died
+   on 2026-12-18 with "MainActivity has no onCreate to register the install plugin in" and 1.1.19 could not
+   be cut. Every shape now ends the same way: one onCreate, registerPlugin first, super.onCreate second. */
+const REG = 'registerPlugin(InstallPlugin.class);';
+const ON_CREATE = /public\s+void\s+onCreate\s*\(\s*Bundle\s+savedInstanceState\s*\)\s*\{/;
+const CLASS_OPEN = /public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{/;
+
+function applyRegistration(src) {
+  // Every existing copy goes first, so the old after-super one cannot survive beside the new one and the
+  // edit is the same whether the file is Capacitor's template, this script's own earlier output, or already
+  // correct.
+  let out = src.split(REG).join('').replace(/[ \t]+\n/g, '\n');
+  if (ON_CREATE.test(out)) {
+    out = out.replace(ON_CREATE, (m) => `${m}\n        ${REG}`);
+  } else if (CLASS_OPEN.test(out)) {
+    out = out.replace(CLASS_OPEN, (m) => `${m}\n\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        ${REG}\n        super.onCreate(savedInstanceState);\n    }\n`);
+    if (!/^import\s+android\.os\.Bundle;/m.test(out)) {
+      out = out.replace(/^(package\s+[^;]+;\s*)$/m, '$1\n\nimport android.os.Bundle;');
+    }
+  } else {
+    return null;  // no activity this script knows how to edit; the caller says so and fails
+  }
+  return out;
+}
+
+if (process.argv.includes('--self-test')) {
+  const empty = 'package group.datum.hub;\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n';
+  const withSuper = 'package group.datum.hub;\n\nimport android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n    }\n}\n';
+  const afterSuper = withSuper.replace('super.onCreate(savedInstanceState);', 'super.onCreate(savedInstanceState);\n        registerPlugin(InstallPlugin.class);');
+  const odd = 'public class SomethingElse {\n}\n';
+  const cases = [];
+  const order = (t) => {
+    const r = t.indexOf(REG), s2 = t.indexOf('super.onCreate(savedInstanceState);');
+    return r > -1 && s2 > -1 && r < s2;
+  };
+  const check = (name, input, want) => {
+    const got = applyRegistration(input);
+    const okCase = want === null ? got === null : (got !== null && order(got) && (got.split(REG).length - 1) === 1 && (want(got)));
+    console.log((okCase ? 'PASS self-test: ' : 'SELF-TEST FAIL: ') + name);
+    cases.push(okCase);
+  };
+  check('the template Capacitor 6 generates gets an onCreate, and the Bundle import it needs',
+    empty, (t) => /import android\.os\.Bundle;/.test(t) && /public void onCreate\(Bundle savedInstanceState\)/.test(t));
+  check('an onCreate that only calls super gets the registration first',
+    withSuper, () => true);
+  check('a registration left after super is moved before it',
+    afterSuper, () => true);
+  check('a file that is already correct is left with exactly one registration',
+    applyRegistration(withSuper), () => true);
+  const oddGot = applyRegistration(odd);
+  console.log((oddGot === null ? 'PASS self-test: ' : 'SELF-TEST FAIL: ') + 'a file with no activity this script can edit is refused, not guessed at');
+  cases.push(oddGot === null);
+  if (cases.some((c) => !c)) { console.log(`SELF-TEST FAIL: ${cases.filter((c) => !c).length} of ${cases.length} case(s)`); process.exit(1); }
+  console.log(`selftest: ${cases.length}/${cases.length} case(s) behaved`);
+  process.exit(0);
+}
+
+
+// The self-test runs the registration rule on fixture activities and needs no project on disk.
+const SELF_TEST = process.argv.includes('--self-test');
 const version = process.argv[2];
-if (!/^\d+\.\d+\.\d+$/.test(version || '')) {
+if (!SELF_TEST && !/^\d+\.\d+\.\d+$/.test(version || '')) {
   console.error(`android-apply: the version has to look like 1.0.0, got '${version}'`);
   process.exit(1);
 }
@@ -182,23 +246,21 @@ if (!fs.existsSync(mainActivity)) {
   process.exit(1);
 }
 let activity = fs.readFileSync(mainActivity, 'utf8');
-if (!activity.includes('registerPlugin(InstallPlugin.class)')) {
-  // Capacitor registers app-local plugins from the activity's own onCreate, after super.onCreate.
-  if (/super\.onCreate\(savedInstanceState\);/.test(activity)) {
-    activity = activity.replace(/super\.onCreate\(savedInstanceState\);/,
-      'super.onCreate(savedInstanceState);\n        registerPlugin(InstallPlugin.class);');
-  } else if (/public void onCreate\(Bundle savedInstanceState\)\s*\{/.test(activity)) {
-    activity = activity.replace(/public void onCreate\(Bundle savedInstanceState\)\s*\{/,
-      'public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(InstallPlugin.class);');
-  } else {
-    console.error('android-apply: MainActivity has no onCreate to register the install plugin in');
-    process.exit(1);
-  }
-}
-if (!activity.includes('registerPlugin(InstallPlugin.class)')) {
-  console.error('android-apply: the install plugin is not registered after the edit');
+
+const applied = applyRegistration(activity);
+if (applied === null) {
+  console.error('android-apply: MainActivity is neither the template Capacitor generates nor an activity with an onCreate, so the install plugin was not registered and this build would ship an app that cannot install what it downloads');
   process.exit(1);
 }
+activity = applied;
+// The order is the whole point: a registration after super.onCreate is not in the bridge the app starts
+// with, so the file is read back rather than assumed.
+const regAt = activity.indexOf(REG);
+const superAt = activity.indexOf('super.onCreate(savedInstanceState);');
+if (regAt < 0) { console.error('android-apply: the install plugin is not registered after the edit'); process.exit(1); }
+if (superAt < 0) { console.error('android-apply: MainActivity has no super.onCreate after the edit, so the activity was not built the way this script believes'); process.exit(1); }
+if (regAt > superAt) { console.error('android-apply: the install plugin is registered after super.onCreate, so it is not in the bridge the app starts with'); process.exit(1); }
+if ((activity.split(REG).length - 1) !== 1) { console.error('android-apply: the install plugin is registered more than once'); process.exit(1); }
 fs.writeFileSync(mainActivity, activity);
 
 console.log(`android-apply: ${version} (versionCode ${code}), icon, full-screen theme, signing config and the install leg applied`);
