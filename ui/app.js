@@ -36,6 +36,8 @@ const T = {
     openIt: 'open it', opensOwnWindow: 'opens in its own window',
     offline: 'offline - this is what the hub last read; a program needs the network to open',
     needsNet: 'a program opens from its live build, so it needs the network each time it opens',
+    privacy: 'Privacy',
+    terms: 'Terms',
     what: 'what it is', whatText: 'every DATUM program at its newest live build, in one program',
     programsCount: 'programs', withWeb: 'with a live web build', withPhone: 'with a phone build', withDesktop: 'with a computer build',
     unknown: 'not readable here', couldNotRead: 'could not read', didNotAnswer: 'did not answer',
@@ -90,6 +92,8 @@ const T = {
     openIt: 'افتحه', opensOwnWindow: 'بيفتح في نافذته',
     offline: 'مش متصل - دا آخر حاجة الهب قراها؛ والبرنامج محتاج نت عشان يفتح',
     needsNet: 'البرنامج بيفتح من نسخته اللايف، فمحتاج نت كل مرة يفتح فيها',
+    privacy: 'الخصوصية',
+    terms: 'الشروط',
     what: 'بيعمل ايه', whatText: 'كل برامج DATUM بآخر نسخة لايف، في برنامج واحد',
     programsCount: 'برنامج', withWeb: 'لهم نسخة ويب لايف', withPhone: 'لهم نسخة موبايل', withDesktop: 'لهم نسخة كمبيوتر',
     unknown: 'مش مقروء من هنا', couldNotRead: 'مش قادر يقرا', didNotAnswer: 'مردّش',
@@ -679,6 +683,7 @@ async function showInfo() {
     <div class="info-note">${esc(L.needsNet)}</div>
     <div id="updater"></div>
     <div class="info-rows">${rows.join('')}</div>
+    <div class="info-legal"><a href="https://datumhq.pages.dev/privacy" rel="noopener">${esc(L.privacy)}</a> · <a href="https://datumhq.pages.dev/terms" rel="noopener">${esc(L.terms)}</a></div>
     <div class="info-credit">${esc(L.credits)} DATUM Technology Group</div>`;
   const upHost = document.getElementById('updater');
   if (upHost) {
