@@ -19,6 +19,7 @@
     "copyright": "DATUM Technology Group",
     "files": [
       "main.js",
+      "resolve.mjs",
       "preload.js",
       "webbar-preload.js",
       "fleet.json",
