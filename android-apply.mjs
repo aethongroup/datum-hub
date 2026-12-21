@@ -82,8 +82,21 @@ const need = p => { if (!fs.existsSync(p)) { console.error(`android-apply: missi
 need(app);
 need(res);
 
-// 1. The mark, at every density Android asks for. No plate behind it, transparent.
+// 1. The mark, at every density Android asks for.
+//
+// THE SAME BITMAP IN THREE SLOTS WAS THE BUG. Until 2026-12-22 this wrote icon-<size>.png into
+// ic_launcher.png, ic_launcher_round.png AND ic_launcher_foreground.png - three copies of one legacy
+// launcher drawing, the last of them stretched over the 108dp adaptive canvas. On Android 8+ that is not a
+// launcher icon at all: the launcher masks the foreground to its own shape, and a mark drawn for a 192px
+// bitmap fills the canvas, so its corners were cut off on every squircle and it hung 22dp outside the safe
+// circle. Measured on hub 1.1.23's own APK.
+//
+// So the adaptive layer gets what it asks for: a foreground drawn on the 108dp canvas with the mark inside
+// the 33dp safe circle, a background plate, and the anydpi-v26 document that points at both. The legacy
+// ic_launcher.png stays for pre-8 devices, which is what it is for.
 const densities = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+// 108dp of canvas at each density's scale: mdpi is 1x, xxxhdpi 4x.
+const canvas = { mdpi: 108, hdpi: 162, xhdpi: 216, xxhdpi: 324, xxxhdpi: 432 };
 for (const [density, size] of Object.entries(densities)) {
   const dir = path.join(res, `mipmap-${density}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -91,10 +104,25 @@ for (const [density, size] of Object.entries(densities)) {
   if (!fs.existsSync(src)) { console.error(`android-apply: missing ${src}`); process.exit(1); }
   fs.copyFileSync(src, path.join(dir, 'ic_launcher.png'));
   fs.copyFileSync(src, path.join(dir, 'ic_launcher_round.png'));
-  fs.copyFileSync(src, path.join(dir, 'ic_launcher_foreground.png'));
+  // The adaptive layers, from their own masters: a foreground whose ink sits inside the safe circle, and a
+  // plate behind it. Neither is the legacy launcher bitmap.
+  const fg = path.join('build', 'android-icons', `foreground-${canvas[density]}.png`);
+  const bg = path.join('build', 'android-icons', `background-${canvas[density]}.png`);
+  if (!fs.existsSync(fg)) { console.error(`android-apply: missing ${fg} - the adaptive foreground is its own drawing, not the launcher bitmap`); process.exit(1); }
+  if (!fs.existsSync(bg)) { console.error(`android-apply: missing ${bg}`); process.exit(1); }
+  fs.copyFileSync(fg, path.join(dir, 'ic_launcher_foreground.png'));
+  fs.copyFileSync(bg, path.join(dir, 'ic_launcher_background.png'));
 }
-// A 512 icon for stores and share sheets, beside the rest.
+// The adaptive document, and the 512 icon for stores and share sheets. The 512 is a BITMAP, so it goes in
+// res/ beside the densities rather than into mipmap-anydpi-v26 - a bitmap in an anydpi-v26 directory is a
+// file Android may pick as the launcher drawable, and a 512px png is not an adaptive icon.
 fs.mkdirSync(path.join(res, 'mipmap-anydpi-v26'), { recursive: true });
+fs.writeFileSync(path.join(res, 'mipmap-anydpi-v26', 'ic_launcher.xml'),
+  '<?xml version="1.0" encoding="utf-8"?>\n' +
+  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n' +
+  '    <background android:drawable="@mipmap/ic_launcher_background" />\n' +
+  '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n' +
+  '</adaptive-icon>\n');
 fs.copyFileSync(path.join('build', 'android-icons', 'icon-512.png'), path.join(res, 'icon-512.png'));
 
 // 2. Full screen: no action bar, no status bar drawn over the app, and the app's own colours.
