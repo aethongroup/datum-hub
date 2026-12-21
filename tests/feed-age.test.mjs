@@ -66,8 +66,10 @@ const phoneRow = feed => infoRow('with a phone build', String(products.filter(x 
   const feed = { products, errors: [], stale: [{ source: 'aethongroup/aethon-desktop', at: +at, why: 'HTTP 403' }],
                  staleAt: at.toISOString() };
   const note = staleNote(feed);
-  assert.match(note, /^last read \d{1,2}:\d{2}( [AP]M)?, could not refresh$/, 'got: ' + note);
-  assert.match(plain(phoneRow(feed)), /^with a phone build 10 last read .*, could not refresh$/, 'the last good count, with its age');
+  // The note names when the copy was taken. It said "last read", which reads as the last attempt - the
+  // other time in the same frame - and that is the contradiction this wording exists to stop.
+  assert.match(note, /^copy taken \d{1,2}:\d{2}( [AP]M)?, could not refresh$/, 'got: ' + note);
+  assert.match(plain(phoneRow(feed)), /^with a phone build 10 copy taken .*, could not refresh$/, 'the last good count, with when its copy was taken');
   console.log('cached  :', plain(phoneRow(feed)));
 }
 

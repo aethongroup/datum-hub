@@ -42,8 +42,14 @@ const T = {
     what: 'what it is', whatText: 'every DATUM program at its newest live build, in one program',
     programsCount: 'programs', withWeb: 'with a live web build', withPhone: 'with a phone build', withDesktop: 'with a computer build',
     unknown: 'not readable here', couldNotRead: 'could not read', didNotAnswer: 'did not answer',
-    lastRead: t => 'last read ' + t + ', could not refresh',
-    staleFeed: t => 'this is what the hub last read, at ' + t + ', and it could not refresh',
+    // TWO FACTS, TWO WORDS. `fetchedAt` is when the app assembled the copy it is showing, and `staleAt` is
+    // when the data behind it was last actually read from the network. On 2026-12-21 the installed 1.1.22
+    // printed both as "feed read"/"last read" in one frame - the header said 04:26 PM and the banner under
+    // it said 03:52 PM - and a person reading that has no way to tell which number is which.
+    copyTaken: t => 'copy taken ' + t,
+    triedAt: t => 'last tried ' + t,
+    lastRead: t => 'copy taken ' + t + ', could not refresh',
+    staleFeed: t => 'the live feed could not be read · this is the copy taken ' + t,
     more: n => 'and ' + n + ' more', credits: 'made by', opens: 'opens',
     upChecking: 'checking for a newer build', upDownloading: 'downloading', upUpdateNow: 'update now',
     upRestarting: 'restarting into', upCurrent: 'this is the newest build',
@@ -99,8 +105,10 @@ const T = {
     what: 'بيعمل ايه', whatText: 'كل برامج DATUM بآخر نسخة لايف، في برنامج واحد',
     programsCount: 'برنامج', withWeb: 'لهم نسخة ويب لايف', withPhone: 'لهم نسخة موبايل', withDesktop: 'لهم نسخة كمبيوتر',
     unknown: 'مش مقروء من هنا', couldNotRead: 'مش قادر يقرا', didNotAnswer: 'مردّش',
-    lastRead: t => 'آخر قراءة ' + t + '، ومش قادر يحدّث',
-    staleFeed: t => 'دا آخر حاجة الهب قراها الساعة ' + t + '، ومش قادر يحدّث',
+    copyTaken: t => 'النسخة متاخدة ' + t,
+    triedAt: t => 'آخر محاولة ' + t,
+    lastRead: t => 'النسخة متاخدة ' + t + '، ومش قادر يحدّث',
+    staleFeed: t => 'الفيد المباشر مقروءش · دي النسخة المتاخدة ' + t,
     more: n => 'و' + n + ' كمان', credits: 'من', opens: 'بيفتح',
     upChecking: 'بيدور على نسخة أحدث', upDownloading: 'بينزّل', upUpdateNow: 'حدّث دلوقتي',
     upRestarting: 'بيعيد التشغيل على', upCurrent: 'دي أحدث نسخة',
@@ -219,7 +227,10 @@ async function loadFeed(force) {
   S.feed = res.data;
   S.error = null;
   const bad = (res.data.errors || []).length;
-  setFeedState(bad ? 'warn' : 'ok', (bad ? L.failed : L.ready) + ' · ' + fmtTime(res.data.fetchedAt));
+  // The header names the data's own time. Showing fetchedAt here made the header say "feed read · 04:26 PM"
+  // over a banner that said the copy was taken at 03:52 PM, which is the same frame stating two times for one
+  // fact. When the read is fresh the two are the same moment and nothing changes.
+  setFeedState(bad ? 'warn' : 'ok', (bad ? L.failed : L.ready) + ' · ' + fmtTime(res.data.staleAt || res.data.fetchedAt));
   paintCounts();
   if (S.side) renderCatalogue();
 }
@@ -683,7 +694,12 @@ async function showInfo() {
       : infoRow(L.withPhone, String(products.filter(x => x.mobile).length), old));
     rows.push(unread ? infoRow(L.withDesktop, L.couldNotRead, unread)
       : infoRow(L.withDesktop, String(products.filter(x => x.desktop).length), old));
-    rows.push(infoRow(L.registry, S.feed.registryFrom === 'remote' ? L.remote : L.bundled, `${L.ready} ${fmtTime(S.feed.fetchedAt)}`));
+    // Both times are true and they are not the same fact: when the copy was taken, and when the app last
+    // tried to replace it. One word for both is what made the panel contradict itself.
+    const taken = S.feed.staleAt || S.feed.fetchedAt;
+    const tried = S.feed.fetchedAt;
+    const regNote = `${L.copyTaken(fmtTime(taken))}${tried && tried !== taken ? ' · ' + L.triedAt(fmtTime(tried)) : ''}`;
+    rows.push(infoRow(L.registry, S.feed.registryFrom === 'remote' ? L.remote : L.bundled, regNote));
   } else if (S.error) {
     // No feed at all: every one of these is unread, not zero. The reason goes on the first row.
     rows.push(infoRow(L.programsCount, L.couldNotRead, unreadNote([{ message: S.error }])));

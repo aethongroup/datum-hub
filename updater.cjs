@@ -149,8 +149,14 @@ let hubLog = null;
 const logFor = (app) => (hubLog ||= createUpdateLog({ app, product: 'DATUM hub' }));
 function hubUpdateLog(app, m) { logFor(app).write(m); }
 
-function logStartup(app, version, platform) {
-  hubUpdateLog(app, 'start DATUM hub ' + version + ' build ' + (process.env.BUILD_ID || 'unlabelled') + ' on ' + platform);
+function logStartup(app, version, platform, build) {
+  // The build comes from the package's own identity document when the caller has it. It used to be
+  // process.env.BUILD_ID only, which an installed app does not have, so the installed 1.1.22 wrote
+  // "build unlabelled" into update.log while its App info named vdcfa391 from the document - two of the
+  // app's own statements disagreeing about the same file. The environment stays as the fallback for a
+  // tree run from source, which has no document.
+  const id = build || process.env.BUILD_ID || 'unlabelled';
+  hubUpdateLog(app, 'start DATUM hub ' + version + ' build ' + id + ' on ' + platform);
 }
 
 /* The check has to happen without a press. Until this existed the updater was a button: the shell

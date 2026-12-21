@@ -429,7 +429,7 @@ app.whenReady().then(() => {
   // six products once grew six updaters and four of them could not say what they had done.
   const updater = require('./updater.cjs');
   updater.installUpdater({ app, ipcMain, getWindow: () => win });
-  try { updater.logStartup(app, app.getVersion(), process.platform + '-' + process.arch); } catch (e) {}
+  try { updater.logStartup(app, app.getVersion(), process.platform + '-' + process.arch, identity && identity.build); } catch (e) {}
   // Ask on launch, then on a schedule while the app is open. Without this the hub never learns about a
   // new build unless someone opens the info panel, and "runs its latest live build without him pressing
   // update anywhere" is not true. Every stage goes to update.log, so a proof can name the stage it reached.
