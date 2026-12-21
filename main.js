@@ -9,6 +9,20 @@ const FeedCore = require('./ui/feed-core.js');
 const REGISTRY_URL = 'https://raw.githubusercontent.com/aethongroup/aethon-desktop/main/datum-hub/fleet.json';
 const API = 'https://api.github.com/repos';
 const MAX_PAGES = 6;
+
+// The identity document the package ships (desktop-identity.mjs writes it before electron-builder packs
+// the tree). A missing document is not an error here: a tree run from source has none, and the caller
+// says which source it read the identity from so a reader is never guessing.
+function readIdentity() {
+  const candidates = [
+    path.join(__dirname, 'ui', 'build-identity.json'),
+    process.resourcesPath ? path.join(process.resourcesPath, 'app', 'ui', 'build-identity.json') : null
+  ].filter(Boolean);
+  for (const p of candidates) {
+    try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { /* next candidate */ }
+  }
+  return null;
+}
 const MEM_TTL = 60 * 1000;
 
 let win = null;
@@ -385,14 +399,24 @@ app.whenReady().then(() => {
   ipcMain.on('web:back', () => { if (webWin) webWin.close(); });
   ipcMain.handle('hub:quit', () => app.quit());
   ipcMain.handle('hub:fullscreen', () => { if (win) win.setFullScreen(true); });
-  // What this build is. The panel used to print "not readable here" because nothing on the desktop
-  // side ever answered the question; the version is the app's own, and the build id is what the release
-  // workflow stamped, so a person can say which build they are running.
+  // What this build is, read from the document the package carries.
+  //
+  // BUILD_ID in the build process's environment was the only source, and an installed app is not started
+  // by the workflow that built it: the installed 1.1.21 wrote "start DATUM hub 1.1.21 build unlabelled on
+  // linux-x64" into its own log, and the panel dropped the build row because there was nothing true to
+  // put in it. The document is inside the package, so it is there whether or not anything set a variable,
+  // and it names the source tree and the workflow separately because they are never the same fact.
+  const identity = readIdentity();
   ipcMain.handle('hub:appinfo', () => ({
     platform: process.platform === 'darwin' ? 'macos' : process.platform,
     appId: 'group.datum.hub',
     version: app.getVersion(),
-    build: process.env.BUILD_ID || null
+    build: (identity && identity.build) || process.env.BUILD_ID || null,
+    source: (identity && identity.commit) || null,
+    publisher: (identity && identity.publisher_commit) || null,
+    runId: (identity && identity.runId) || null,
+    builtAt: (identity && identity.builtAt) || null,
+    identityFrom: identity ? 'package' : (process.env.BUILD_ID ? 'environment' : null)
   }));
   createWindow();
   // The catalogue is redrawn from the machine whenever the hub comes back to the front. A program can be

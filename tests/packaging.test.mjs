@@ -52,4 +52,21 @@ if (seen.size) {
   console.error('\nbuild.files: ' + JSON.stringify(files));
   throw new Error('the package would be missing ' + [...seen].join(', ') + ' - add it to build.files in package.json');
 }
-console.log('PASS: every relative import in a shipped file is a shipped file, and every declared file exists');
+
+// The identity documents are generated into ui/ by desktop-identity.mjs before the packager runs, so they
+// are not in a clean tree and the rule above cannot name them as files. What is checked instead is the
+// declaration: the packager ships ui/**, the generator writes there, and the generator's two outputs are
+// the two documents an installed copy is asked about. A generator that stopped writing one of them would
+// leave the package unable to answer, and nothing else in the repository would notice.
+{
+  const covers = files.some(f => f === 'ui/**/*' || f === 'ui/**');
+  if (!covers) throw new Error('build.files no longer ships ui/**, so the identity documents would not be packaged');
+  const gen = readFileSync(path.join(root, 'desktop-identity.mjs'), 'utf8');
+  for (const name of ['build-identity.json', 'version.json']) {
+    if (!gen.includes(name)) throw new Error('desktop-identity.mjs no longer writes ' + name + ', and the package is expected to carry it');
+  }
+  const main = readFileSync(path.join(root, 'main.js'), 'utf8');
+  if (!/build-identity\.json/.test(main)) throw new Error('main.js no longer reads the identity document, so an installed copy cannot say what it is');
+}
+
+console.log('PASS: every relative import in a shipped file is a shipped file, every declared file exists, and the identity documents are generated where the packager ships');

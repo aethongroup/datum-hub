@@ -33,6 +33,7 @@ const T = {
     registry: 'registry', bundled: 'bundled copy', remote: 'from the repo',
     noneFor: 'nothing published for this side yet',
     appInfo: 'App info', version: 'version', build: 'build', packageId: 'package', thisBuild: 'this build',
+    source: 'made from', publishedBy: 'published by',
     openIt: 'open it', opensOwnWindow: 'opens in its own window',
     offline: 'offline - this is what the hub last read; a program needs the network to open',
     needsNet: 'a program opens from its live build, so it needs the network each time it opens',
@@ -89,6 +90,7 @@ const T = {
     registry: 'السجل', bundled: 'نسخة جوه البرنامج', remote: 'من الريبو',
     noneFor: 'مفيش حاجة متنشرة للناحية دي',
     appInfo: 'معلومات التطبيق', version: 'النسخة', build: 'البناء', packageId: 'الباكدج', thisBuild: 'البناء دا',
+    source: 'اتعمل من', publishedBy: 'اتنشر بـ',
     openIt: 'افتحه', opensOwnWindow: 'بيفتح في نافذته',
     offline: 'مش متصل - دا آخر حاجة الهب قراها؛ والبرنامج محتاج نت عشان يفتح',
     needsNet: 'البرنامج بيفتح من نسخته اللايف، فمحتاج نت كل مرة يفتح فيها',
@@ -366,7 +368,11 @@ function actionsFor(p, side) {
     if (p.web) {
       return open + (mb ? ` ${get('android', `${L.download} ${mb.version}`, false)}` : '');
     }
-    if (!mb) return feedIncomplete() ? '' : `<span class="small">${esc(L.noBuild)}</span>`;
+    // "nothing published yet" is a claim about the program, and it is false whenever the other side has a
+    // build - the version line above already says which side is missing. STASH read "no desktop build yet ·
+    // Mobile 1.1.5" with "nothing published yet" under it, which is a card contradicting itself in two
+    // lines. So the sentence only appears when there is nothing at all to publish.
+    if (!mb) return (feedIncomplete() || p.desktop) ? '' : `<span class="small">${esc(L.noBuild)}</span>`;
     return get('android', `${L.install} ${mb.version}`, true);
   }
   if (side === 'computer' && onPhone) {
@@ -390,12 +396,12 @@ function actionsFor(p, side) {
     } else {
       if (p.web) out.push(open);
       if (b) out.push(get(b.platform, `${L.download} ${b.version}`, !p.web));
-      if (!b && !p.web && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
+      if (!b && !p.web && !p.mobile && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
     }
   } else {
     if (p.web) out.push(open);
     if (b) out.push(get('android', `${L.download} ${b.version}`, !p.web));
-    if (!b && !p.web && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
+    if (!b && !p.web && !p.desktop && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
   }
   if (busy) out.push(`<span class="small">${esc(busy)}</span>`);
   return out.join(' ');
@@ -658,6 +664,13 @@ async function showInfo() {
     infoRow(L.thisBuild, own.platform || S.platform)
   ];
   if (buildId) rows.splice(1, 0, infoRow(L.build, buildId));
+  // The two commits are different facts and a reader who sees one will compare it against the other, so
+  // both are named where the package carries them: the tree this build was made from, and the workflow
+  // that published it. They are short because a full sha in a row is a wall; the document holds the rest.
+  if (own.source) rows.splice(2, 0, infoRow(L.source, String(own.source).slice(0, 7)));
+  if (own.runId || own.publisher) {
+    rows.splice(3, 0, infoRow(L.publishedBy, own.runId ? 'run ' + own.runId : String(own.publisher).slice(0, 7)));
+  }
   if (S.feed) {
     // Phone and computer builds are worked out from the release lists, so a source that did not answer
     // leaves those two unmeasured - the count over them cannot be read, and 0 is not the answer. The
