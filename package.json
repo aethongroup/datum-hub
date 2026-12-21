@@ -40,7 +40,8 @@
       "maintainer": "DATUM Technology Group <team@datumhq.pages.dev>"
     },
     "deb": {
-      "compression": "gz"
+      "compression": "gz",
+      "afterInstall": "deb-after-install.sh"
     },
     "win": {
       "target": [
