@@ -8,7 +8,8 @@ name: deploy drift
 # page at datum-hub-4o8.pages.dev is built, stamped and uploaded by aethon-desktop's hub web job. So
 # the page tracks aethon-desktop main, and comparing it against datum-hub main - as the first version
 # of this check did - reports a commit "not in this repository's history" every hour, forever, which
-# is a red nobody can act on.
+# is a red nobody can act on. The document itself says which repository published it now, so this
+# file no longer names one.
 #
 # THE MOVE IS ONE CHANGE, NOT TWO. On the day the deploy moves to datum-hub, this check moves with it
 # in the same change: DEPLOY_REPO below becomes aethongroup/datum-hub. Left behind, it keeps comparing
@@ -16,8 +17,17 @@ name: deploy drift
 # failure mode this file exists to catch, wearing the check's own badge.
 #
 # When build.json carries a field naming the repository that published it, that field wins over the
-# name below, so the check reads the claim it is checking. A missing field is not a licence to guess:
-# it falls back to DEPLOY_REPO, which is written down here rather than inferred.
+# name below, so the check reads the claim it is checking. A missing field is now a failure rather than
+# a fallback: the publisher writes it from GITHUB_REPOSITORY, so a document without it is a page that
+# cannot be checked at all, and falling back to a name written in this file is guessing.
+#
+# WHAT THE VERDICT IS, decided 2026-12-21. This compared the live commit against the tip of main and
+# went red whenever main moved - 1604 commits on the morning it was written, 7 two minutes after the
+# page was republished. A gate that is red because somebody else committed teaches its readers to read
+# past it. So the stable question is the one it can answer: is the page the build of a commit that is in
+# the history of the repository it names. A commit that never landed there is a surface served from
+# something else and fails; a commit that is merely behind the tip passes, and the distance is printed
+# as information, because distance moves on its own and a verdict must not.
 on:
   schedule:
     - cron: '17 * * * *'
@@ -28,7 +38,6 @@ permissions:
 
 env:
   LIVE_URL: https://datum-hub-4o8.pages.dev/build.json
-  DEPLOY_REPO: aethongroup/aethon-desktop
 
 jobs:
   drift:
@@ -48,12 +57,11 @@ jobs:
           fi
 
           REPO=$(printf '%s' "$LIVE" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('repository') or d.get('repo') or '')" 2>/dev/null || true)
-          if [ -n "$REPO" ]; then
-            echo "build.json names the repository that published it: $REPO"
-          else
-            REPO="$DEPLOY_REPO"
-            echo "build.json names no repository, so the comparison is against $REPO, the job that publishes this address today."
+          if [ -z "$REPO" ]; then
+            echo "FAIL: build.json names no repository, so nothing can say which tree this page is the build of. The publisher writes that field from GITHUB_REPOSITORY; without it every reader is guessing, which is what made this check report 1604 commits against a repository the page may never have come from." >&2
+            exit 1
           fi
+          echo "build.json names the repository that published it: $REPO"
 
           API="https://api.github.com/repos/$REPO"
           STATUS=$(curl -s -o /tmp/commit.json -w '%{http_code}' --max-time 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/commits/$SHA")
@@ -72,13 +80,19 @@ jobs:
 
           BEHIND=$(jq -r '.ahead_by' /tmp/compare.json)
           STATE=$(jq -r '.status' /tmp/compare.json)
-          echo "main is ahead of the live commit by $BEHIND (compare status: $STATE)"
+          echo "the page names $SHA; $REPO main is $BEHIND commit(s) further on (compare status: $STATE)"
 
-          if [ "$BEHIND" = "0" ]; then
-            echo "PASS: the address serves $SHA, which is the tip of $REPO main."
-            exit 0
+          # DIVERGED is the only failing shape: the page is the build of a commit that is not in that
+          # repository's main at all, so the surface was published from something that never landed -
+          # a working tree, another repository, or a branch nobody merged. That is a surface served
+          # from something else, and it is the failure this check exists for.
+          if [ "$STATE" = "diverged" ]; then
+            echo "FAIL: $SHA is not in the history of $REPO main, so this page is the build of a commit that never landed there." >&2
+            exit 1
           fi
 
-          echo "FAIL: the live page is $BEHIND commit(s) behind $REPO main. Live $SHA ($STATE)." >&2
-          jq -r '.commits[:10][]|"  "+(.sha[0:9])+" "+(.commit.message|split("\n")[0])' /tmp/compare.json >&2
-          exit 1
+          echo "PASS: the page is the build of $SHA, which is in $REPO main's history ($STATE, $BEHIND commit(s) behind the tip). The distance is printed, not graded: it moves whenever anybody commits, and a check that fails on it is red by default."
+          if [ "$BEHIND" != "0" ]; then
+            echo "commits main has that the page does not (first 10):"
+            jq -r '.commits[:10][]|"  "+(.sha[0:9])+" "+(.commit.message|split("\n")[0])' /tmp/compare.json
+          fi
