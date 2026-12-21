@@ -67,5 +67,30 @@ const run = extra => spawnSync(process.execPath, [script, '--commit', sha, '--bu
   console.log('refused :', r.stderr.trim());
 }
 
+// 5. THE TWO COMMITS. The package is built from this repository's source and published by another
+// repository's workflow, so the document carries both, each under its own field. A reader that
+// compares `commit` against the publisher's sha is comparing two different facts - which is what
+// refused a good 1.1.20 package on 2026-12-21.
+{
+  writeFileSync(path.join(root, 'android/app/build.gradle'),
+    'android {\n    defaultConfig {\n        versionCode 10115\n        versionName "1.1.15"\n    }\n}\n');
+  const publisher = '0d73943fa642fe03afe726aa004c764736de99e2';
+  const r = run(['--version', '1.1.15', '--publisher-commit', publisher]);
+  assert.equal(r.status, 0, 'the script must accept a publisher commit: ' + r.stderr);
+  const doc = JSON.parse(readFileSync(path.join(root, 'ui/build-identity.json'), 'utf8'));
+  assert.equal(doc.commit, sha, 'commit is the source the package was made from');
+  assert.equal(doc.publisher_commit, publisher, 'publisher_commit is the workflow that published it');
+  assert.notEqual(doc.commit, doc.publisher_commit, 'the two fields are two facts, and this case proves they are held apart');
+  console.log('both    :', doc.commit, 'made from /', doc.publisher_commit, 'published by');
+}
+
+// 6. A publisher commit that is not a commit is refused, so the field cannot hold a guess.
+{
+  const r = run(['--version', '1.1.15', '--publisher-commit', 'main']);
+  assert.notEqual(r.status, 0, 'a branch name must not be accepted where a commit is asked for');
+  assert.match(r.stderr, /--publisher-commit has to be a full 40-character sha/);
+  console.log('refused :', r.stderr.trim());
+}
+
 rmSync(root, { recursive: true, force: true });
-console.log('PASS: the package states product, version, versionCode, build, commit, builtAt, runId and site');
+console.log('PASS: the package states product, version, versionCode, build, commit, publisher_commit, builtAt, runId and site');

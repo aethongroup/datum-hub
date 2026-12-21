@@ -32,6 +32,20 @@ if (!/^[0-9a-f]{40}$/.test(commit || '')) {
   process.exit(1);
 }
 
+// THE SECOND COMMIT, and it is not a copy of the first. The package is built from this repository's
+// source and published by aethon-desktop's workflow, so two commits describe the same file: `commit`
+// is the source it was made from, `publisher_commit` is the workflow commit that ran the build.
+// Neither replaces the other, and a reader that compares one against the other is comparing two
+// different facts. On 2026-12-21 aethon-desktop's android leg did exactly that - it wrote `commit`
+// from the pinned hub sha and then refused the package because that sha was not the workflow's own -
+// so the check could not pass on any dispatch. It carries both now, and each is asserted against its
+// own field.
+const publisherCommit = arg('publisher-commit', null);
+if (publisherCommit !== null && !/^[0-9a-f]{40}$/.test(publisherCommit)) {
+  console.error(`build-identity: --publisher-commit has to be a full 40-character sha, got '${publisherCommit}'`);
+  process.exit(1);
+}
+
 // The versionCode is read out of the gradle file android-apply.mjs just wrote, not computed again. A
 // second derivation is a second answer, and the document would then be able to disagree with the
 // manifest about the same package.
@@ -71,6 +85,7 @@ const doc = {
   versionCode: Number(code[1]),
   build: 'v' + commit.slice(0, 7),
   commit,
+  ...(publisherCommit ? { publisher_commit: publisherCommit } : {}),
   builtAt,
   ...(runId ? { runId } : {}),
   ...(site ? { site } : {})
