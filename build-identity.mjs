@@ -40,6 +40,13 @@ if (!/^[0-9a-f]{40}$/.test(commit || '')) {
 // from the pinned hub sha and then refused the package because that sha was not the workflow's own -
 // so the check could not pass on any dispatch. It carries both now, and each is asserted against its
 // own field.
+// THE BUILD ID, WHEN THE CALLER HAS ONE. This document used to state build = 'v' + the first seven
+// characters of the commit, which is not a build id - it is the commit wearing a build id's clothes. Once
+// the package also carries assets/version.json with the id derived from the bytes it packages, the two
+// documents disagreed about the same APK: on 2026-12-21 the hub's version.json said v88b52e4 and this file
+// said ve701ba3. Two documents, two answers, one package. The caller passes the derived id and the two
+// agree; without it the old shape stands, so nothing that reads this file changes on its own.
+const buildArg = arg('build', null);
 const publisherCommit = arg('publisher-commit', null);
 if (publisherCommit !== null && !/^[0-9a-f]{40}$/.test(publisherCommit)) {
   console.error(`build-identity: --publisher-commit has to be a full 40-character sha, got '${publisherCommit}'`);
@@ -83,7 +90,7 @@ const doc = {
   product: 'hub',
   version,
   versionCode: Number(code[1]),
-  build: 'v' + commit.slice(0, 7),
+  build: buildArg || 'v' + commit.slice(0, 7),
   commit,
   ...(publisherCommit ? { publisher_commit: publisherCommit } : {}),
   builtAt,

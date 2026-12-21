@@ -92,5 +92,18 @@ const run = extra => spawnSync(process.execPath, [script, '--commit', sha, '--bu
   console.log('refused :', r.stderr.trim());
 }
 
+// 7. THE TWO DOCUMENTS IN ONE PACKAGE MUST AGREE ABOUT ITS BUILD. This file used to derive build from the
+// commit, while assets/version.json carries the id derived from the packaged bytes - so one APK stated two
+// different builds. On 2026-12-21 the hub's version.json said v88b52e4 and its build-identity.json said
+// ve701ba3. A caller that has the derived id passes it, and the two agree.
+{
+  const r = run(['--version', '1.1.15', '--build', 'v88b52e4']);
+  assert.equal(r.status, 0, 'the script must accept a derived build id: ' + r.stderr);
+  const doc = JSON.parse(readFileSync(path.join(root, 'ui/build-identity.json'), 'utf8'));
+  assert.equal(doc.build, 'v88b52e4', 'the document states the id the caller derived from the packaged bytes');
+  assert.notEqual(doc.build, 'v' + sha.slice(0, 7), 'and not the commit wearing a build id clothes');
+  console.log('agree   :', doc.build, 'is the derived id, not the commit');
+}
+
 rmSync(root, { recursive: true, force: true });
 console.log('PASS: the package states product, version, versionCode, build, commit, publisher_commit, builtAt, runId and site');
