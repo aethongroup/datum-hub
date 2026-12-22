@@ -16,7 +16,7 @@
   "noFrame": [
     "eon"
   ],
-  "noFrameNote": "EON refuses the hub's origin with a frame-ancestors rule set at the zone, not in any repository, so the hub opens it on its own page. PRISM, CORTEX and ORION were measured refusing on 2026-12-17 but their trees now allow the hub origin and they will run inside the hub once their deploys land.",
+  "noFrameNote": "EON refuses the hub's origin with a frame-ancestors rule set at the zone, not in any repository, so the hub opens it on its own page. PRISM, CORTEX and ORBIT were measured refusing on 2026-12-17 but their trees now allow the hub origin and they will run inside the hub once their deploys land.",
   "products": [
     {
       "id": "ident",
@@ -91,7 +91,7 @@
     },
     {
       "id": "orion",
-      "name": "ORION",
+      "name": "ORBIT",
       "prefixes": [
         "orion-"
       ],
