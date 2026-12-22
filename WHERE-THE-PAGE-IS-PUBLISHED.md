@@ -16,3 +16,14 @@ and reads the route back. Nothing in this repository deploys.
 
 If you are here to change the page, change `ui/` here, then bump the pin in aethon-desktop - the page and
 its release then move together, which is the whole reason the pin exists.
+
+## The structure pass is in main and not on the page, on purpose (2026-12-22)
+
+`543ad681` carries the restructure pass - rows carrying their own fact, one column at every width, a
+desktop nav - and the wordmark fix. It is in this repository's history and it is NOT what the page
+serves: the pin in aethon-desktop was pointed back to `b4f2445` the same evening, after the look was
+rejected and before a replacement was chosen. The page at datum-hub-4o8.pages.dev answers from
+`becdd069`, the tree it was already serving.
+
+So nothing here is lost and nothing here is live. When a look is picked, the pin moves forward again and
+the page follows in one change. Read this before assuming a red pin means a fix went missing.
