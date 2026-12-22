@@ -14,9 +14,15 @@ name: the mirror carries the same files
 # The addresses are the check's whole input, which is why it can run where nothing else can.
 #
 # A file in FILES is expected to be byte-identical on both hosts, because the mirror serves it as it is.
-# A page in PAGES is not: the mirror rewrites links, so its HTML differs by design. A page is reported
-# and never failed on - a check that fails on a difference it knows to be legitimate is a red nobody
-# reads, and this repository already has one lesson in that.
+# A page in PAGES is not: the mirror rewrites links, so its HTML differs by design and is never compared
+# as bytes - a check that fails on a difference it knows to be legitimate is a red nobody reads, and this
+# repository already has one lesson in that. What a page IS compared on is the build it says it is: the
+# <meta name="build"> stamp its deploy wrote into it. The same stamp means the same page; a different one
+# means the mirror is serving a page the site has moved past. Measured 2026-12-22: the four files were
+# refreshed and this check went green while the mirror's page was still the 9 December build
+# (20261209T162044Z-aac48450a5aa against the site's b85f7a051504), so the green said nothing about the
+# thing a visitor actually reads. A page carrying no stamp is reported and not failed on: not every page
+# has one, and failing on that would be a check that fails on its own gap.
 on:
   schedule:
     - cron: '23 * * * *'
@@ -70,6 +76,10 @@ jobs:
             fi
           done
 
+          build_of() { # file -> the build stamp the page names, or empty
+            sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -1
+          }
+
           for p in $PAGES; do
             a=$(fetch "$ORIGINAL$p" "$work/orig"); b=$(fetch "$MIRROR$p" "$work/mirr")
             set -- $a; acode=$1; abytes=$2
@@ -77,6 +87,15 @@ jobs:
             verdict="reported, not compared: the mirror rewrites links"
             if [ "$acode" != "200" ] || [ "$bcode" != "200" ]; then
               verdict="FAIL: page missing on one side (site $acode, mirror $bcode)"; fail=1
+            else
+              abuild=$(build_of "$work/orig"); bbuild=$(build_of "$work/mirr")
+              if [ -z "$abuild" ] || [ -z "$bbuild" ]; then
+                verdict="reported: no build stamp to compare (site ${abuild:-none}, mirror ${bbuild:-none})"
+              elif [ "$abuild" != "$bbuild" ]; then
+                verdict="FAIL: the mirror's page is build $bbuild and the site serves $abuild"; fail=1
+              else
+                verdict="same build $abuild"
+              fi
             fi
             printf '%-28s %-22s %-22s %s\n' "$p" "$acode/$abytes" "$bcode/$bbytes" "$verdict"
           done
