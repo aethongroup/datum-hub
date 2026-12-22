@@ -80,6 +80,19 @@ jobs:
             sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -1
           }
 
+          # How long the site has been serving the build the mirror has not got yet. The site writes its
+          # own publish time into build.json, so this is the site's statement, not a guess from here.
+          # GRACE_MINUTES is how long a refresh may take before the difference is a failure: the refresh
+          # runs on a 30-minute cadence and takes a few minutes, so three missed cycles is a mirror that
+          # has stopped following rather than one that is a deploy behind.
+          GRACE_MINUTES=90
+          gen=$(curl -sS --max-time 25 "$ORIGINAL/build.json" 2>/dev/null | sed -n 's/.*"generated": *"\([^"]*\)".*/\1/p' | head -1)
+          age=0
+          if [ -n "$gen" ]; then
+            gts=$(date -u -d "$gen" +%s 2>/dev/null || echo "")
+            if [ -n "$gts" ]; then age=$(( ( $(date -u +%s) - gts ) / 60 )); fi
+          fi
+
           for p in $PAGES; do
             a=$(fetch "$ORIGINAL$p" "$work/orig"); b=$(fetch "$MIRROR$p" "$work/mirr")
             set -- $a; acode=$1; abytes=$2
@@ -91,10 +104,15 @@ jobs:
               abuild=$(build_of "$work/orig"); bbuild=$(build_of "$work/mirr")
               if [ -z "$abuild" ] || [ -z "$bbuild" ]; then
                 verdict="reported: no build stamp to compare (site ${abuild:-none}, mirror ${bbuild:-none})"
-              elif [ "$abuild" != "$bbuild" ]; then
-                verdict="FAIL: the mirror's page is build $bbuild and the site serves $abuild"; fail=1
-              else
+              elif [ "$abuild" = "$bbuild" ]; then
                 verdict="same build $abuild"
+              elif [ "$age" -le "$GRACE_MINUTES" ]; then
+                # The site published this build $age minutes ago and the mirror has not caught up yet.
+                # That window opens on every deploy and closes when the mirror is refreshed, so a red
+                # inside it would fire after every ship and teach its readers to ignore the colour.
+                verdict="behind: the site serves $abuild, published ${age}m ago, the mirror is on $bbuild (grace ${GRACE_MINUTES}m)"
+              else
+                verdict="FAIL: the mirror's page is build $bbuild and the site has served $abuild for ${age}m"; fail=1
               fi
             fi
             printf '%-28s %-22s %-22s %s\n' "$p" "$acode/$abytes" "$bcode/$bbytes" "$verdict"
