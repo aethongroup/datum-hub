@@ -272,7 +272,9 @@ function versionLine(p, side) {
     // A program with only a web build says so once: the chip carries it, so this line stays empty.
     if (p.web) return '';
     // Not "nothing published": the feed came back short, so what is missing is the reading, not the program.
-    if (feedIncomplete()) return `<span class="warnline">${esc(L.unread)}</span>`;
+    // The note above the list already says the feed could not be read; saying it again in fourteen rows in
+    // orange is the same fact fourteen times, so the row keeps quiet and carries no fact at all.
+    if (feedIncomplete()) return '';
     return `<span class="warnline">${esc(L.noBuild)}</span>`;
   }
   const live = `<b class="num">${esc(b.version)}</b> · <span class="num">${esc(fmtDate(b.published_at))}</span>`;
@@ -323,17 +325,25 @@ function actionsFor(p, side) {
   // Where the program can be opened there is nothing to install, so a download is quiet. Where it
   // cannot be opened - no live web build - the download IS the card's action, and it stays the loud one.
   const get = (plat, label, primary) => `<button class="${primary ? 'btn' : 'btn sub'}" data-act="${plat === 'android' ? 'install' : 'download'}" data-id="${p.id}" data-plat="${plat}">${esc(label)}</button>`;
+  // The row above already carries this program's build number. A control that prints it again is telling
+  // him nothing: it says the word alone when the number is above it, and carries a number only when the
+  // build it offers is not the one the row shows.
+  const labelFor = (word, build, shown) =>
+    (build && shown && build.version === shown.version) ? word : `${word} ${build.version}`;
   if (side === 'computer' && onWeb) {
     // The sentence names the device he is actually on. On a phone a computer program cannot run, so
     // the card offers the live build and nothing else.
-    const openQuiet = p.web ? `<button class="btn sub" data-act="open" data-id="${p.id}">${esc(L.openWeb)}</button>` : '';
+    // The quiet control is the word Open, not the sentence "open the live web build": eleven rows saying
+    // the same eleven words is wallpaper, and it made fourteen programs read as one row copied fourteen
+    // times. What a row carries of its own is its build; what it offers is a control.
+    const openQuiet = p.web ? `<button class="btn sub" data-act="open" data-id="${p.id}">${esc(L.open)}</button>` : '';
     if (phoneUA) return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${open}` : '');
     const here = thisComputer();
     const pb = here ? p.builds[here] : null;
     // On the Computer side the computer program is what the card is for, so it is the loud control and
     // the live web build is the quiet one beside it. It used to be the other way round, which is why he
     // said "these are not computer applications": fourteen cards each leading with a website in a frame.
-    if (pb) return `${get(here, `${L.download} ${pb.version}`, true)}${p.web ? ` ${openQuiet}` : ''}`;
+    if (pb) return `${get(here, labelFor(L.download, pb, p.desktop), true)}${p.web ? ` ${openQuiet}` : ''}`;
     // The orange line above already says there is no desktop build, and names the side that has one;
     // saying it again here in a second style is one fact stated twice on one card. What is new here is
     // a build that exists but not for this machine.
@@ -355,7 +365,8 @@ function actionsFor(p, side) {
       // Said once. The version line above already names the build this machine has, and the button
       // carries the version with it; the phone build gets no version here either, for the same reason.
       const parts = [];
-      if (!pb) parts.push(`<span class="small">${esc(L.phoneBuildHere)}</span>`);
+      // "phone build - open this page on the phone to install it" used to be pushed into every row here.
+      // It is a fact about the page, not about the program, so it is said once above the list.
       // The version line above is the phone build's. This button is not, so it says so - but only when there
       // is a phone build to be confused with: on a program with no phone build the line already says
       // "Computer build", and repeating it on the button would be one fact twice on one card.
@@ -366,18 +377,21 @@ function actionsFor(p, side) {
       // date). The date is the feed's own fact about that build, so it says which release this is without
       // claiming which is newer - EON and REDLINE publish the computer build ahead of the phone one.
       if (pb) {
-        const own = mb ? fmtDate(pb.published_at) : '';
-        // Quiet whether or not an Open sits beside it. The same control dressed two ways on one catalogue is
-        // two controls to the eye: with a neighbour it was flat and 44px, alone it was glowing and 42px, and
-        // the card with no neighbour looked like a different page. Where it is the only control it still
-        // fills the row, which is width and nothing else.
-        parts.push(get(here, `${L.download} ${pb.version}${own ? ' · ' + own : ''}${mb ? ' · ' + L.forThisComputer : ''}`, false));
+        // The row already carries this program's own build and its date. The control says which build it
+        // offers and nothing else: "download 1.0.155 · 2026-12-22 · build for this computer" printed the
+        // same date twice and the same eleven words fourteen times down the page.
+        // Where the two builds match, the control names the platform and no number: "Computer build 2.2.81"
+        // under "Mobile build 2.2.81" was the same number twice. Where they differ, the number is the news.
+        const label = mb
+          ? (pb.version === mb.version ? `${L.computer} ${L.build}` : `${L.computer} ${L.build} ${pb.version}`)
+          : labelFor(L.download, pb, p.mobile);
+        parts.push(get(here, label, false));
       }
       if (p.web) parts.push(open);
       return parts.join(' ');
     }
     if (p.web) {
-      return open + (mb ? ` ${get('android', `${L.download} ${mb.version}`, false)}` : '');
+      return open + (mb ? ` ${get('android', labelFor(L.download, mb, p.mobile), false)}` : '');
     }
     // "nothing published yet" is a claim about the program, and it is false whenever the other side has a
     // build - the version line above already says which side is missing. STASH read "no desktop build yet ·
@@ -421,9 +435,15 @@ function actionsFor(p, side) {
 function card(p, side) {
   const L = t();
   const s = statusOf(p);
-  const icon = p.icon ? `<img class="icon" src="${esc(p.icon)}" alt="" />` : '';
+  // The well is drawn whether or not there is a mark to put in it. A program with no icon, or one the
+  // browser refused, used to shift its whole row left: IDENT's name started at the page margin while the
+  // thirteen below it started past a picture, which made the first row read as a different kind of row.
+  const icon = p.icon ? `<img class="icon" src="${esc(p.icon)}" alt="" />` : '<span class="icon"></span>';
+  // LIVE on every row of a phone lane is a word with no information: live is the default there. The mark
+  // stays where it tells him something - a draft, or a program with only a web build.
+  const chip = s.key && !(side === 'mobile' && s.cls === 'live') ? `<span class="chip ${s.cls}">${esc(L[s.key])}</span>` : '';
   return `<article class="card" data-id="${p.id}">
-    <div class="card-head">${icon}<span class="name">${esc(p.name)}</span>${s.key ? `<span class="chip ${s.cls}">${esc(L[s.key])}</span>` : ''}</div>
+    <div class="card-head">${icon}<span class="name">${esc(p.name)}</span>${chip}</div>
     ${versionLine(p, side) ? `<div class="ver">${versionLine(p, side)}</div>` : ''}
     <div class="actions">${actionsFor(p, side)}</div>
   </article>`;
@@ -459,7 +479,10 @@ function renderCatalogue() {
     const off = typeof navigator !== 'undefined' && navigator.onLine === false;
     const short = !off && feedIncomplete();
     const oldFeed = S.feed && S.feed.staleAt ? L.staleFeed(fmtTime(S.feed.staleAt)) : '';
-    const text = off ? L.offline : (oldFeed || (short ? L.feedUnread : ''));
+    // One fact about the page, said once, above the list. "This is the phone lane and you are on a
+    // computer" used to be repeated inside every row; it is a fact about the page, so it lives here.
+    const phoneFromDesk = side === 'mobile' && !onAPhone() ? L.phoneBuildHere : '';
+    const text = off ? L.offline : (oldFeed || (short ? L.feedUnread : '') || phoneFromDesk);
     note.textContent = text;
     note.classList.toggle('hidden', !text);
   }
@@ -467,7 +490,12 @@ function renderCatalogue() {
   // If a mark cannot be read, the card keeps its name and drops the picture. It never
   // substitutes initials, because a made-up badge next to a real name reads as sloppy.
   for (const img of grid.querySelectorAll('img.icon')) {
-    img.addEventListener('error', () => img.remove(), { once: true });
+    img.addEventListener('error', () => {
+      // Keep the well. A mark that cannot be read costs the picture, not the line it sits on.
+      const well = document.createElement('span');
+      well.className = 'icon';
+      img.replaceWith(well);
+    }, { once: true });
   }
 }
 
@@ -801,6 +829,27 @@ document.getElementById('program-open').addEventListener('click', ev => {
 });
 document.getElementById('info-back').addEventListener('click', hideInfo);
 document.getElementById('lang').addEventListener('click', () => { S.lang = S.lang === 'en' ? 'ar' : 'en'; applyLang(); });
+document.getElementById('lang-cat').addEventListener('click', () => { S.lang = S.lang === 'en' ? 'ar' : 'en'; applyLang(); });
+
+// ---- The tab bar is how the hub moves: the two catalogues and what this program is. It replaces the
+// back pill and the lone i that used to sit in the header, so the header keeps one name and one action.
+// A tab says which place you are in with aria-selected, which is also what the stylesheet reads.
+function paintTabs() {
+  const onInfo = !document.getElementById('appinfo').classList.contains('hidden');
+  for (const b of document.querySelectorAll('.tab')) {
+    const which = b.dataset.tab;
+    const on = onInfo ? which === 'info' : which === S.side;
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+}
+function goTab(which) {
+  if (which === 'info') { showInfo(); paintTabs(); return; }
+  if (!document.getElementById('appinfo').classList.contains('hidden')) hideInfo();
+  enter(which);
+  paintTabs();
+}
+for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.tab));
+paintTabs();
 
 document.getElementById('grid').addEventListener('click', async ev => {
   const btn = ev.target.closest('button[data-act]');

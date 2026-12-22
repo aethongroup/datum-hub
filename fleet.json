@@ -27,7 +27,7 @@
       ],
       "site": true,
       "web": "https://ident-web.pages.dev",
-      "icon": "https://sentrix.aethongroup.workers.dev/icon-192.png"
+      "icon": "https://ident-web.pages.dev/icon-192.png"
     },
     {
       "id": "prism",

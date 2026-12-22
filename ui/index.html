@@ -39,12 +39,29 @@
   <section id="catalogue" class="screen hidden">
     <header class="bar">
       <button id="back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="back-label">Catalogue</span></button>
-      <div class="catalogue-title"><span id="side-label">Computer</span></div>
+      <div class="catalogue-title"><span class="bar-brand">DATUM</span><span id="side-label">Computer</span></div>
       <div class="feed-state"><span id="feed-dot" class="dot"></span><span id="feed-text">reading the feed</span></div>
       <button id="info" class="ghost" type="button"><span id="info-label">App info</span></button>
+      <!-- The header's one action. The screen's own name is on the left, this is the only control on
+           the right, and the way between places is the tab bar below. -->
+      <button id="lang-cat" class="ghost" type="button"><span id="lang-cat-label">العربية</span></button>
     </header>
     <div class="offline-line hidden" id="feednote"></div>
     <div class="grid" id="grid"></div>
+    <nav class="tabbar" role="tablist">
+      <button class="tab" data-tab="computer" role="tab" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+        <span id="tab-computer-label">Computer</span>
+      </button>
+      <button class="tab" data-tab="mobile" role="tab" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <span id="tab-mobile-label">Mobile</span>
+      </button>
+      <button class="tab" data-tab="info" role="tab" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.4"/></svg>
+        <span id="tab-info-label">App info</span>
+      </button>
+    </nav>
   </section>
 
   <!-- What this program is: the version and build it is running, the package it installs as, and where
@@ -70,9 +87,23 @@
   <section id="appinfo" class="screen hidden">
     <header class="bar">
       <button id="info-back" class="ghost" type="button"><span class="arrow">&#8592;</span> <span id="info-back-label">Catalogue</span></button>
-      <div class="catalogue-title"><span id="info-title">App info</span></div>
+      <div class="catalogue-title"><span class="bar-brand">DATUM</span><span id="info-title">App info</span></div>
     </header>
     <div class="info-body" id="info-body"></div>
+    <nav class="tabbar" role="tablist">
+      <button class="tab" data-tab="computer" role="tab" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg>
+        <span>Computer</span>
+      </button>
+      <button class="tab" data-tab="mobile" role="tab" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <span>Mobile</span>
+      </button>
+      <button class="tab" data-tab="info" role="tab" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.4"/></svg>
+        <span>App info</span>
+      </button>
+    </nav>
   </section>
 
 </div>

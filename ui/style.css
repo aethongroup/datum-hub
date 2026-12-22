@@ -313,3 +313,235 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
 .up-bar i{display:block;height:100%;background:linear-gradient(90deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%))}
 .up-note{flex:1 0 100%;font-size:12.5px;color:rgba(238,241,246,.6);line-height:1.45}
 .up .btn{min-height:34px;padding:0 14px;font-size:13px}
+
+/* ============================================================================
+   THE STRUCTURE PASS (2026-12-22)
+
+   His words, relayed: «تصميم الاتنين باين أنه ذكاء اصطناعي» - the design reads as
+   generated - and «اعمل كدا في كل التطبيقات» - do it in every app. The list of
+   tells is structural, so the fix is too:
+
+   - one surface per screen, the block that takes real space; everything else is
+     a row: a rule and type.
+   - two radii. A surface radius and a pill. Nothing in between.
+   - one accent paint per screen, on the one action.
+   - no glow under a flat surface, no gradient inside one, no shadow on a card.
+     Glass stays where it does real work - the bar over content, the featured
+     block - because glass is his choice. The uniform application of it is not.
+
+   The Lift button keeps its gradient and its depth: that is his pick and a
+   system-wide rule, and nothing here touches it.
+   ============================================================================ */
+:root{
+  --r:14px;            /* the only surface radius */
+  --pill:999px;        /* the only control radius */
+}
+.choice,.card,.offline-line,.up,.info-row{border-radius:var(--r)}
+.ghost,.chip{border-radius:var(--pill)}
+.choice,.card,.offline-line,.up{background-image:none}
+.choice{background:var(--panel)}
+.choice:hover{box-shadow:none;border-color:var(--line-strong)}
+.card{background:transparent;border:0;box-shadow:none;padding:0}
+
+/* ---- The header: the screen's own name, and one action on the right. */
+.bar{min-height:56px;padding:14px 18px;gap:12px;border-bottom:1px solid var(--line);position:sticky;top:0;
+  background:rgba(8,9,12,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:5}
+.bar .brand-word{letter-spacing:.28em;font-size:14px}
+/* The wordmark and the screen's name are two different facts and must not touch: at 390 the header is
+   tight, and with both shown it read as one word - "DATUMMobile". The wordmark is the computer's header;
+   the phone's header carries the screen's name alone. */
+.catalogue-title{font-size:17px;font-weight:650;letter-spacing:-.01em;flex:1}
+#back,#info,#program-back{display:none}
+
+/* ---- The catalogue is a list. The first program is the one block with a surface. */
+.grid{gap:0;padding:0 18px 84px}
+body[data-side="computer"] .grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 24px}
+body[data-side="mobile"] .grid{padding:0 16px 84px;gap:0}
+.card{border-bottom:1px solid var(--line)}
+.card:last-child{border-bottom:0}
+.card-head{padding:14px 2px 0;gap:12px}
+.card .ver{padding:2px 2px 12px}
+.card .actions{padding:0 2px 14px;gap:10px;margin-top:0}
+.card:first-child{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  padding:16px 16px 6px;margin:14px 0 4px}
+.card:first-child .icon{width:44px;height:44px}
+.card:first-child .name{font-size:19px}
+.card:first-child .actions{padding-bottom:10px}
+.card:not(:first-child) .btn.sub{
+  background:none;border:0;box-shadow:none;padding:0;height:auto;min-height:0;
+  color:var(--muted);font-weight:500;font-size:12.5px;text-decoration:underline;text-underline-offset:3px;
+  text-decoration-color:var(--line-strong);
+}
+.card:not(:first-child) .btn.sub:hover{color:var(--ink);background:none}
+.card:not(:first-child) .btn:not(.sub){padding:7px 14px;border-radius:var(--pill);font-size:13px}
+.card:first-child .btn{border-radius:var(--pill)}
+
+/* ---- The tab bar: a name under each icon, like a real one. */
+.tabbar{display:flex;gap:4px;align-items:stretch;flex:0 0 auto;
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--line);background:rgba(8,9,12,.94);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:none;border:0;color:var(--dim);font:inherit;font-size:10.5px;letter-spacing:.02em;
+  padding:7px 4px 6px;border-radius:var(--r);cursor:pointer}
+.tab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-selected="true"]{color:var(--ink)}
+.tab[aria-selected="true"] svg{stroke:var(--ink)}
+
+/* ---- Corrections: the lane rules above are more specific than the pass, so they win by weight.
+   Restated here at the weight that actually lands, and the last of the gradients and glows go. */
+body[data-side] .card{
+  background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  box-shadow:none;padding:0;min-height:0;gap:0;
+}
+/* A catalogue of fourteen is a list, and a list does not need a hero. The first row used to keep the
+   only surface - which on this page meant the only block with a surface was also the only one with no
+   icon. Nothing is featured now: every program is a row, the same height, separated by the same rule. */
+body[data-side] .card:first-child{
+  background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  padding:0;margin:0;
+}
+body[data-side] .card:last-child{border-bottom:0}
+
+/* One accent, flat, and none of them filled. The accent is the colour of the row's own action word and
+   of the status; nothing on this page is painted over with it. The product keeps its hue. */
+body[data-side] .card .btn:not(.sub),
+body[data-side] .card .btn:not(.sub):hover,
+body[data-side] .card .btn:not(.sub):active{
+  background:none;box-shadow:none;color:hsl(var(--h) 78% 72%);
+  border:1px solid hsl(var(--h) 60% 52% / .55);transform:none;
+}
+body[data-side] .card .btn:not(.sub):hover{background:hsl(var(--h) 60% 50% / .10)}
+
+/* Every row's controls are sized to their words, not stretched to the card. */
+body[data-side] .card .btn{display:inline-flex;width:auto;min-height:0;padding:8px 14px;
+  border-radius:var(--pill);font-size:13px;font-weight:600;line-height:1.2}
+body[data-side] .card .btn.sub{background:none;border:0;box-shadow:none;padding:8px 6px;color:var(--muted);
+  font-weight:500;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+body[data-side] .card .btn.sub:hover{color:var(--ink);background:none}
+
+/* The first program's download is a control, not a second surface: sized to its words, outlined, no fill. */
+body[data-side] .card:first-child .btn.sub{
+  display:inline-flex;width:auto;background:none;border:1px solid var(--line-strong);
+  border-radius:var(--pill);box-shadow:none;padding:9px 15px;font-size:12.5px;font-weight:600;
+  color:var(--ink);line-height:1.35;white-space:normal;text-align:left;
+}
+body[data-side] .card:first-child .btn.sub:hover{background:rgba(255,255,255,.04)}
+
+/* One accent a screen, and it belongs to the block that carries the surface. The rows' action is a
+   quiet outlined control, so the eye lands in one place instead of fourteen. */
+body[data-side] .card:not(:first-child) .btn:not(.sub){
+  background:none;border:1px solid var(--line-strong);color:var(--ink);box-shadow:none;
+  padding:7px 14px;border-radius:var(--pill);font-size:13px;font-weight:600;
+}
+body[data-side] .card:not(:first-child) .btn:not(.sub):hover{background:rgba(255,255,255,.05)}
+
+/* Every control in a row is drawn the same way: an outlined pill sized to its words. The same control
+   dressed two ways on one page is two controls to the eye, which is why one row's download filled the
+   row and the next row's was an underlined word. */
+body[data-side] .card .actions > .btn,
+body[data-side] .card .actions > .btn.sub{
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:auto;min-height:0;padding:8px 14px;border-radius:var(--pill);
+  font-size:13px;font-weight:600;line-height:1.2;
+  background:none;border:1px solid var(--line-strong);box-shadow:none;
+  color:var(--muted);text-decoration:none;text-align:left;
+}
+body[data-side] .card .actions > .btn:hover{background:rgba(255,255,255,.05);color:var(--ink)}
+
+/* The well with no mark in it: same box, same inset ring, no picture. Reserved space, not a placeholder
+   pretending to be a logo. */
+.icon{display:block;box-sizing:border-box}
+/* Reserved space, drawn as space: no well, no ring, nothing that reads as a picture that failed to load.
+   The box is pinned to the same 34px the picture occupies, so the name lands on the same x either way. */
+.card .icon{flex:0 0 34px;width:34px;height:34px;box-sizing:border-box}
+span.icon{background:none;box-shadow:none;padding:0;border:0}
+
+/* A note about the feed is a sentence, not a box: it gets a rule at its side, not a surface of its own. */
+.offline-line{
+  background:none;border:0;border-left:2px solid var(--line-strong);border-radius:0;
+  padding:10px 14px;margin:12px 18px 4px;color:var(--muted);font-size:12.5px;line-height:1.45;
+}
+
+/* A status is a word, not a third pill. */
+.chip{border:0;background:none;padding:0;letter-spacing:.09em;font-size:10.5px}
+.chip.live{background:none;color:var(--live)}
+.chip.draft{background:none;color:var(--draft)}
+
+/* A dot beside a button, reading as a light that is on, is the kind of thing a generated screen adds.
+   The note line under the header still speaks when the feed is short or the machine is offline. */
+.bar .dot{display:none}
+.bar .feed-state{display:none}
+
+/* ---- The first screen is a question with two answers, not two cards. Two identical cards is the
+   clearest tell of the whole page, and it sits on the one screen everybody sees first. */
+.choices{gap:0}
+.choice{
+  background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;
+  display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:4px 14px;
+  text-align:left;padding:20px 4px;min-height:0;
+}
+.choice:first-child{border-top:1px solid var(--line)}
+.choice:hover{transform:none;background:rgba(255,255,255,.025)}
+.choice svg{width:28px;height:auto;grid-row:1 / span 2;justify-self:start}
+.choice-name{font-size:17px;font-weight:600;letter-spacing:-.01em;grid-column:2;grid-row:1}
+.choice-count{font-size:12.5px;color:var(--muted);grid-column:2;grid-row:2}
+.choice::after{content:"\203A";grid-column:3;grid-row:1 / span 2;color:var(--dim);font-size:22px;line-height:1}
+.entry-body{justify-content:center;padding:0 20px;gap:34px}
+
+/* A question with two answers is one column at every width. On a wide window the pair used to sit side
+   by side with a rule under only half of it, which read as a column that was not there. */
+body .choices{flex-direction:column;align-items:stretch;max-width:640px;gap:0}
+body .choices .choice{flex:0 0 auto;width:100%;max-width:none;aspect-ratio:auto}
+.entry-body{gap:34px}
+
+/* The entry rows, at a weight the lane rules cannot beat. */
+body .choices .choice{
+  display:grid;grid-template-columns:28px 1fr auto;grid-template-rows:auto auto;
+  column-gap:14px;row-gap:1px;align-items:center;align-content:center;text-align:left;padding:18px 4px;
+  height:auto;min-height:72px;overflow:visible;
+  background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;
+}
+body .choices .choice:first-child{border-top:1px solid var(--line)}
+body .choices .choice svg{grid-area:1 / 1 / 3 / 2;width:26px;height:26px;align-self:center;justify-self:start}
+body .choices .choice .choice-name{grid-area:1 / 2 / 2 / 3;font-size:17px;font-weight:600;letter-spacing:-.01em}
+body .choices .choice .choice-count{grid-area:2 / 2 / 3 / 3;font-size:12.5px;color:var(--muted)}
+body .choices .choice::after{grid-area:1 / 3 / 3 / 4;content:"\203A";color:var(--dim);font-size:22px;line-height:1}
+
+/* A bar pinned to the bottom of a desktop window is the phone pattern on the wrong device. On a computer
+   the same three places become a row under the header; on a phone the bar stays at the bottom, where a
+   thumb is. That is the one structural difference the two sizes should have. */
+@media (min-width:900px){
+  #catalogue{display:flex;flex-direction:column}
+  #catalogue .bar{order:0}
+  #catalogue .offline-line{order:1}
+  #catalogue .tabbar{order:2}
+  #catalogue .grid{order:3}
+  #appinfo .tabbar{order:1}
+  .tabbar{
+    justify-content:flex-start;gap:2px;padding:2px 16px 0;
+    border-top:0;border-bottom:1px solid var(--line);
+    background:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  .tab{flex:0 0 auto;flex-direction:row;gap:8px;font-size:12.5px;padding:10px 12px 12px;
+    border-radius:0;position:relative;letter-spacing:.01em}
+  .tab svg{width:16px;height:16px}
+  .tab[aria-selected="true"]::after{
+    content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;
+    background:var(--ink);border-radius:2px;
+  }
+  /* The header shares the content's grid. On the entry screen the mark sat at the window's edge while the
+     question and the two rows were a centred column, so the eye had to travel between two grids. */
+  #entry .bar{padding-inline:calc(50% - 320px)}
+
+  /* The header and the tab row said the same word twice - "Computer" over a selected "Computer" tab. On a
+     computer the header carries the program's name and the tabs carry the sections; on a phone the header
+     carries the screen's name, because the tab row is at the bottom and a long way from it. */
+  .bar-brand{display:none}
+  #catalogue #side-label,#appinfo #info-title{display:none}
+  #catalogue .bar-brand,#appinfo .bar-brand{display:inline}
+}
+/* A coloured wash across the top of every screen is one of the tells he named: a real program's window
+   is one colour, and the light comes from the content. The two radial gradients go; the flat ground stays. */
+body{background:var(--bg)}
+body[data-side] .card:first-child .btn.sub{font-size:12px}
