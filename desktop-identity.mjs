@@ -57,17 +57,24 @@ const versionCode = maj * 10000 + min * 100 + patch;
 // the phone package too, and it is labelled the same way so a reader can tell which they are holding.
 const build = arg('build') || 'v' + commit.slice(0, 7);
 
+/* THE PACKAGED IDENTITY CARRIES ONLY WHAT DERIVES FROM CONTENT. Measured 2026-12-23: two builds of
+   hub-v1.1.25 produced different bytes on all four platforms, and the whole difference inside app.asar was
+   this file - build ve7080ba and commit 56991e7 identical, but builtAt, runId and publisher_commit
+   different, because they are the wall clock, the run that happened to build it, and whichever commit on
+   main dispatched. A release nobody can rebuild cannot honestly claim a content-derived build id, so those
+   three are printed to the run's own output and are not written into the package. `site` stays: it is a
+   fact about the product, not about the build. main's instruction, 2026-12-23 10:29. */
 const doc = {
   product: 'hub',
   version,
   versionCode,
   build,
   commit,
-  ...(publisherCommit ? { publisher_commit: publisherCommit } : {}),
-  builtAt: arg('built') || new Date().toISOString(),
-  ...(arg('run-id') ? { runId: arg('run-id') } : {}),
   ...(arg('site') ? { site: arg('site') } : {})
 };
+console.log('desktop-identity (not packaged): builtAt ' + (arg('built') || new Date().toISOString())
+  + (arg('run-id') ? ', run ' + arg('run-id') : '')
+  + (publisherCommit ? ', published from ' + publisherCommit : ''));
 
 // version.json is the package's own answer to "what is this", in the shape the other products' packages
 // already carry. It is written from the same values as the identity document, so the two cannot say
