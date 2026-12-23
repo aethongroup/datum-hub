@@ -16,8 +16,10 @@ the edge to confirm the commit it is serving. Nothing is deployed from a working
   - `feed-web.js` - reads the registry and the releases API; also reads `build.json` so the page can state its own build.
   - `bridge-web.js` / `bridge-android.js` - what a browser can do and what a phone can do; same UI on top.
 - `fleet.json` - the registry the page reads: one line per product, the tag prefixes each one uses, the
-  live web address where there is one, and `noFrame`, the programs that refuse to be shown inside
-  another page (with the reason and where that rule lives).
+  live web address where there is one, `site` (whether the company site lists the product, which is what
+  the Live/Draft chip says), and `noFrame`, the programs that refuse to be shown inside another page
+  (with the reason and where that rule lives). `site` is a claim about another site, so `site-flags.mjs`
+  checks it against that site on a clock and fails when the two disagree.
 - `main.js`, `preload.js`, `webbar-preload.js`, `package.json` - the Electron build (Linux AppImage/deb, Windows installer).
 - `capacitor.config.json`, `android-apply.mjs`, `build/` - the Android build: same `ui/` tree in a webview,
   status bar hidden so the app is the whole screen.
