@@ -35,9 +35,17 @@ const same = (field) => {
 ['product', 'version', 'build', 'commit', 'versionCode'].forEach(same);
 
 if (identity.versionCode !== 10121) throw new Error('versionCode for 1.1.21 came out ' + identity.versionCode + ', and the phone package of the same version reads 10121');
-if (!identity.publisher_commit) throw new Error('the identity document does not name the workflow that published it');
-if (identity.publisher_commit === identity.commit) throw new Error('publisher_commit equals commit, so it states nothing');
-if (!identity.runId || !identity.site) throw new Error('the identity document lost the run or the site it was built for');
+/* THE PACKAGED DOCUMENT CARRIES ONLY WHAT DERIVES FROM CONTENT. Measured 2026-12-23: two builds of
+   hub-v1.1.25 produced different bytes on all four platforms and the whole difference inside app.asar was
+   this file - build and commit identical, builtAt, runId and publisher_commit moving. Those three are facts
+   about the build, not the bytes, so they are printed to the run's output and must NOT be in the package:
+   a package that carries them can never be rebuilt to the same digest. */
+for (const field of ['builtAt', 'runId', 'publisher_commit']) {
+  if (identity[field] !== undefined) {
+    throw new Error(`the packaged identity carries ${field}, so two builds of one tag cannot be byte-identical`);
+  }
+}
+if (!identity.site) throw new Error('the identity document lost the site it was built for');
 
 // A caller that passes the same commit twice is told, rather than shipped a field that means nothing.
 {
