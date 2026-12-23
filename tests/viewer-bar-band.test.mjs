@@ -42,7 +42,29 @@ assert.match(rule('.viewer-bar'), /order\s*:\s*2/, 'the bar is not placed after 
 // 3. And it reads as a strip rather than a hole: a surface, an edge, and the home-indicator space.
 const bar = rule('.viewer-bar');
 assert.match(bar, /border-top/, 'a reserved band with no edge reads as part of the program: ' + bar);
-assert.match(bar, /background\s*:\s*rgba?\(/, 'the band has no surface: ' + bar);
+// The surface may be written in the rule or held in a token - the day look moved it to --scrim - but it has
+// to resolve to a colour with alpha, or the band is a hole rather than a strip. Resolving the token here is
+// what keeps this a check about the band rather than about how the colour was spelled.
+const surfaceOf = decl => {
+  const m = decl.match(/background\s*:\s*([^;]+)/);
+  if (!m) return null;
+  const value = m[1].trim();
+  if (/^rgba?\(/.test(value)) return value;
+  const token = value.match(/^var\(\s*(--[\w-]+)\s*\)$/);
+  if (!token) return null;
+  const defs = [...css.matchAll(new RegExp(token[1].replace(/[-]/g, '\\-') + '\\s*:\\s*([^;}]+)', 'g'))]
+    .map(x => x[1].trim());
+  return defs.find(d => /^rgba?\(/.test(d)) || null;
+};
+const surface = surfaceOf(bar);
+const hasAlpha = value => {
+  if (!value) return false;
+  const rgba = value.match(/rgba\(([^)]*)\)/);
+  if (!rgba) return false;
+  const parts = rgba[1].split(',').map(x => x.trim());
+  return parts.length === 4 && parseFloat(parts[3]) < 1;
+};
+assert.ok(hasAlpha(surface), 'the band has no surface with alpha: ' + bar + ' -> ' + surface);
 assert.match(bar, /safe-area-inset-bottom/, 'the band ignores the home indicator: ' + bar);
 assert.match(bar, /min-height\s*:\s*0/, 'the desktop .bar min-height turns the row back into a band: ' + bar);
 
