@@ -11,7 +11,7 @@ const T = {
     foot: 'every program at its newest live build',
     back: 'Catalogue',
     reading: 'reading the feed', ready: 'feed read', failed: 'cannot read the feed',
-    live: 'Live', draft: 'Draft', none: 'Not published yet', unread: 'could not read the feed',
+    live: 'Live', draft: 'Draft', draftWhy: 'built, not on the company site yet', none: 'Not published yet', unread: 'could not read the feed',
     feedUnread: 'the feed could not be read - a version is missing here, but the program still opens',
     noBuild: 'nothing published yet', noPhoneBuild: 'no phone build yet', noDesktopBuild: 'no desktop build yet',
     webOnly: 'web build only', webOnlyChip: 'web only', forThisComputer: 'build for this computer', noBuildForThisComputer: 'no build for this computer',
@@ -76,7 +76,7 @@ const T = {
     foot: 'كل برنامج بآخر نسخة لايف',
     back: 'البرامج',
     reading: 'بيقرا الفيد', ready: 'الفيد اتقرا', failed: 'مش قادر يقرا الفيد',
-    live: 'لايف', draft: 'مسودة', none: 'لسه متنشرش', unread: 'مش قادر يقرا الفيد',
+    live: 'لايف', draft: 'مسودة', draftWhy: 'مبني، لسه مش على موقع الشركة', none: 'لسه متنشرش', unread: 'مش قادر يقرا الفيد',
     feedUnread: 'الفيد مقروءش - النسخة ناقصة هنا، بس البرنامج بيفتح عادي',
     noBuild: 'لسه مفيش حاجة متنشرة', noPhoneBuild: 'مفيش نسخة موبايل لسه', noDesktopBuild: 'مفيش نسخة كمبيوتر لسه',
     webOnly: 'نسخة ويب بس', webOnlyChip: 'ويب بس', forThisComputer: 'نسخة الكمبيوتر دا', noBuildForThisComputer: 'مفيش نسخة للكمبيوتر دا',
@@ -424,6 +424,7 @@ function card(p, side) {
   const icon = p.icon ? `<img class="icon" src="${esc(p.icon)}" alt="" />` : '';
   return `<article class="card" data-id="${p.id}">
     <div class="card-head">${icon}<span class="name">${esc(p.name)}</span>${s.key ? `<span class="chip ${s.cls}">${esc(L[s.key])}</span>` : ''}</div>
+    ${s.key === 'draft' ? `<div class="draftwhy">${esc(L.draftWhy)}</div>` : ''}
     ${versionLine(p, side) ? `<div class="ver">${versionLine(p, side)}</div>` : ''}
     <div class="actions">${actionsFor(p, side)}</div>
   </article>`;
