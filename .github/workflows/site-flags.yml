@@ -1,0 +1,33 @@
+name: The Live/Draft chips match the company site
+
+# The chip is a claim about another site's contents, and the other site moves without touching this
+# repository. On 2026-12-23 the company site listed CORTEX while fleet.json called it a draft, and
+# REDLINE was called live while the company site did not list it at all. A push-triggered check would
+# have been green the whole time, because the drift came from the other side - so this runs on a clock
+# as well, and a disagreement fails it.
+on:
+  push:
+    paths:
+      - 'fleet.json'
+      - 'site-flags.mjs'
+      - '.github/workflows/site-flags.yml'
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site-flags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Compare the registry with the company site's own product list
+        # Exit 1 is a disagreement and exit 3 is an unreadable company site. Both are red: a check that
+        # goes green when it cannot measure has stopped protecting anything.
+        run: node site-flags.mjs

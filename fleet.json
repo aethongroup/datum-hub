@@ -77,14 +77,14 @@
         "cortex-",
         "omniverse-"
       ],
-      "site": false,
+      "site": true,
       "web": "https://cortex-datum.pages.dev",
       "icon": "https://cortex-datum.pages.dev/apple-touch-icon.png"
     },
     {
       "id": "redline",
       "name": "REDLINE",
-      "site": true,
+      "site": false,
       "web": "https://redline-monitor.pages.dev",
       "icon": "https://redline-monitor.pages.dev/icons/icon-180.png",
       "repo": "aethongroup/redline-downloads"
