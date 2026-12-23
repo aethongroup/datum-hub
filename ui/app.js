@@ -27,6 +27,7 @@ const T = {
     computerProgram: 'a computer program - it cannot run on this phone',
     computerProgramWeb: 'a computer program',
     openWeb: 'open the live web build',
+    openWebPhone: 'open the web build',
     phoneBuildHere: 'phone build - open this page on the phone to install it',
     saved: 'saved', downloading: 'downloading', done: 'done',
     inProgress: 'in progress',
@@ -90,6 +91,7 @@ const T = {
     computerProgram: 'برنامج كمبيوتر - ميقدرش يشتغل على الموبايل',
     computerProgramWeb: 'برنامج كمبيوتر',
     openWeb: 'افتح نسخة الويب',
+    openWebPhone: 'افتح نسخة الويب',
     phoneBuildHere: 'نسخة الموبايل - افتح الصفحة دي على الموبايل عشان تسطبها',
     saved: 'اتحفظ', downloading: 'بينزل', done: 'خلص',
     inProgress: 'قيد التنفيذ',
@@ -320,14 +322,23 @@ function actionsFor(p, side) {
   // quiet control beside it - the standalone app is still how a person gets the real thing on a phone,
   // but it is not what a card asks him to do.
   const open = p.web ? `<button class="btn" data-act="open" data-id="${p.id}">${esc(L.open)}</button>` : '';
+  // Beside a primary control the way into the web build is plain: one accent per card, or the accent stops
+  // meaning "this is the thing to press". Where it is the only control it keeps the accent, because then it
+  // IS the card's action.
+  const openQuiet = p.web ? `<button class="btn sub" data-act="open" data-id="${p.id}">${esc(L.openWeb)}</button>` : '';
+  // On a phone a desktop program is not framed. A 390px-wide iframe showing a page built for a computer is
+  // the hub pretending to be an operating system, and the card already says the program cannot run here - so
+  // the button says what it does, opens the build full screen in this tab, and the browser's own back is the
+  // way to the catalogue. Measured 2026-12-23: the framed IDENT drew a 181px column in the corner of a
+  // 390x780 box.
+  const visit = p.web ? `<button class="btn" data-act="visit" data-id="${p.id}">${esc(L.openWebPhone)}</button>` : '';
   // Where the program can be opened there is nothing to install, so a download is quiet. Where it
   // cannot be opened - no live web build - the download IS the card's action, and it stays the loud one.
   const get = (plat, label, primary) => `<button class="${primary ? 'btn' : 'btn sub'}" data-act="${plat === 'android' ? 'install' : 'download'}" data-id="${p.id}" data-plat="${plat}">${esc(label)}</button>`;
   if (side === 'computer' && onWeb) {
     // The sentence names the device he is actually on. On a phone a computer program cannot run, so
     // the card offers the live build and nothing else.
-    const openQuiet = p.web ? `<button class="btn sub" data-act="open" data-id="${p.id}">${esc(L.openWeb)}</button>` : '';
-    if (phoneUA) return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${open}` : '');
+    if (phoneUA) return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${visit}` : '');
     const here = thisComputer();
     const pb = here ? p.builds[here] : null;
     // On the Computer side the computer program is what the card is for, so it is the loud control and
@@ -387,14 +398,14 @@ function actionsFor(p, side) {
     return get('android', `${L.install} ${mb.version}`, true);
   }
   if (side === 'computer' && onPhone) {
-    return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${open}` : '');
+    return `<span class="small">${esc(L.computerProgram)}</span>` + (p.web ? ` ${visit}` : '');
   }
   if (side === 'computer') {
     // Stale is a repair, not a launch: the record is there and the program it names is not, so Run would fail
     // after a press. Install again is the action that can work.
     if (st.stale && b) {
       out.push(get(b.platform, `${L.install} ${b.version}`, !p.web));
-      if (p.web) out.push(open);
+      if (p.web) out.push(openQuiet);
       return out.join(' ');
     }
     if (st.installed && b) {
@@ -403,14 +414,14 @@ function actionsFor(p, side) {
         ? `<button class="btn" data-act="install" data-id="${p.id}" data-plat="${b.platform}">${esc(L.update)} ${esc(b.version)}</button>`
         : `<button class="btn" data-act="run" data-id="${p.id}">${esc(L.run)}</button>`);
       if (newer) out.push(`<button class="btn sub" data-act="run" data-id="${p.id}">${esc(L.run)}</button>`);
-      if (p.web) out.push(open);
+      if (p.web) out.push(openQuiet);
     } else {
-      if (p.web) out.push(open);
+      if (p.web) out.push(b ? openQuiet : open);
       if (b) out.push(get(b.platform, `${L.download} ${b.version}`, !p.web));
       if (!b && !p.web && !p.mobile && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
     }
   } else {
-    if (p.web) out.push(open);
+    if (p.web) out.push(b ? openQuiet : open);
     if (b) out.push(get('android', `${L.download} ${b.version}`, !p.web));
     if (!b && !p.web && !p.desktop && !feedIncomplete()) out.push(`<span class="small">${esc(L.noBuild)}</span>`);
   }
@@ -810,6 +821,8 @@ document.getElementById('grid').addEventListener('click', async ev => {
   const p = S.feed.products.find(x => x.id === id);
   if (!p) return;
   if (act === 'open' || act === 'web') { openProgram(p, url || p.web); return; }
+  // A phone opens a desktop program on its own page, full screen, in this tab - not in the hub's frame.
+  if (act === 'visit') { if (p && p.web) window.location.href = p.web; return; }
   if (act === 'download') {
     const r = await (window.hub.download ? window.hub.download(id, plat) : { ok: false, error: 'not available here' });
     S.busy[id] = r.ok ? (r.note || t().downloading) : r.error;
