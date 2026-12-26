@@ -154,8 +154,9 @@
         "astra-"
       ],
       "site": false,
-      "web": "https://astra-0705b83f.pages.dev",
-      "icon": "https://astra-0705b83f.pages.dev/icon-192.png"
+      "web": null,
+      "icon": "https://astra-0705b83f.pages.dev/icon-192.png",
+      "note": "orphan: no reachable source, kept only as a record, not a live surface (see aethon-desktop tools/release/hosts.md)"
     }
   ],
   "notInHub": [
