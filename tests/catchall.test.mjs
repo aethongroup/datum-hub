@@ -30,6 +30,13 @@ function serve(kind) {
       res.end('<!doctype html><html><body>the chooser</body></html>');
       return;
     }
+    if (kind === 'file') {
+      if (p === '/style.css') { res.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); res.end('body{color:#000}'); return; }
+      if (p === '/app.js') { res.writeHead(200, { 'content-type': 'application/javascript' }); res.end('console.log(1)'); return; }
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html><body>the chooser</body></html>');
+      return;
+    }
     if (kind === 'data' && p === '/build.json') {
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ commit: '9c030dbb' }));
@@ -58,7 +65,10 @@ const passthrough = async (p, host) => fetch(host + p);
 // [name, path, host, wantStatus, wantType, a passthrough handler must fail this one]
 const CASES = [
   ['a missing .json is not the chooser', '/nope.json', 'shell', 404, 'application/json', true],
-  ['a missing .js is not the chooser', '/missing/app.js', 'shell', 200, 'text/html', false],
+  ['a missing .js is not the chooser', '/missing/app.js', 'shell', 404, 'application/json', true],
+  ['a missing .css is not the chooser', '/nope.css', 'shell', 404, 'application/json', true],
+  ['a real stylesheet passes through', '/style.css', 'file', 200, 'text/css', false],
+  ['a real script passes through', '/app.js', 'file', 200, 'application/javascript', false],
   ['an unmatched /api route answers JSON', '/api/nope', 'shell', 404, 'application/json', true],
   ['a page route still answers the page', '/pricing', 'shell', 200, 'text/html', false],
   ['the site root still answers the chooser', '/', 'shell', 200, 'text/html', false],
@@ -70,12 +80,13 @@ async function run() {
   const shell = await serve('shell');
   const json = await serve('json');
   const data = await serve('data');
-  const hosts = { shell: base(shell), json: base(json), data: base(data) };
+  const file = await serve('file');
+  const hosts = { shell: base(shell), json: base(json), data: base(data), file: base(file) };
   let handler;
   if (SELFTEST) handler = passthrough;
   else {
     try { handler = await loadHandler(); }
-    catch (e) { console.log('COULD NOT LOAD: functions/[[path]].js - ' + e.message); shell.close(); json.close(); data.close(); return 3; }
+    catch (e) { console.log('COULD NOT LOAD: functions/[[path]].js - ' + e.message); shell.close(); json.close(); data.close(); file.close(); return 3; }
   }
   let fails = 0, mustFailTotal = 0, mustFailPassed = 0;
   for (const [name, p, hostKind, wantStatus, wantType, mustFail] of CASES) {
@@ -91,7 +102,7 @@ async function run() {
     console.log('%s %s %s want %d %s, got %d %s',
       (ok ? 'PASS' : 'FAIL').padEnd(4), name.padEnd(38), p.padEnd(20), wantStatus, wantType, gotStatus, gotType || '(none)');
   }
-  shell.close(); json.close(); data.close();
+  shell.close(); json.close(); data.close(); file.close();
   if (SELFTEST) {
     const ok = mustFailPassed === 0 && fails === mustFailTotal;
     console.log('%s --selftest: a passthrough handler failed %d of %d case(s) it must fail, and %d of %d it must leave alone',
