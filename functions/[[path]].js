@@ -17,13 +17,20 @@ export async function onRequest(context) {
   const res = await context.next();
   const url = new URL(context.request.url);
   const p = url.pathname;
-  // A path that asks for data: an /api/ route, or a document ending in .json.
-  if (!/^\/api\//.test(p) && !/\.json$/i.test(p)) return res;
+  /* A PATH WITH AN EXTENSION IS A FILE, NEVER A PAGE. main's ruling, 2026-12-28: a browser that asks for a .js and
+     gets the shell tries to execute the shell, which is worse than a 404. So a data path is an /api/ route or any
+     path whose last segment carries an extension; a path without one is a route and keeps the shell. */
+  const last = p.slice(p.lastIndexOf('/') + 1);
+  const isData = /^\/api\//.test(p) || /\.[a-z0-9]{1,10}$/i.test(last);
+  if (!isData) return res;
   const type = (res.headers.get('content-type') || '').toLowerCase();
   // A real JSON answer - a document that shipped, or a route that answered in data - is the contract already.
   if (type.includes('json')) return res;
   // A definite refusal is a decision, not a swallow: only the two fallback shapes are rewritten.
   if (res.status !== 404 && res.status !== 200) return res;
+  /* A REAL FILE HAS ITS OWN TYPE. Only the shell is rewritten: an image, a stylesheet or a script the site really
+     serves passes through untouched, which is what keeps this from turning every asset into a 404. */
+  if (!type.includes('text/html')) return res;
   return new Response(JSON.stringify({ error: 'not found', path: p }), {
     status: 404,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
