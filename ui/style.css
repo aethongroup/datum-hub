@@ -730,6 +730,11 @@ body[data-side] .ws-insp .actions > .btn,body[data-side] .ws-insp .actions > .bt
   /* A phone has no room for a column beside the preview, so the record moves under it and the whole
      thing becomes one column: preview, record, dates. */
   .ws-main{overflow-y:auto}
+  /* The line that says the feed could not be read is the reason there are no versions above it, so on a
+     phone it sits under the search rather than after a column that now scrolls - measured at 390 in day
+     with the feed refused: the note was 60px below the fold, and what a person saw was an amber dot and
+     a card with no numbers. */
+  #feednote{order:-1;margin:0 0 2px}
   .ws-row{flex-direction:column}
   /* THE PHONE COLUMN GROWS WITH ITS CONTENT. Measured 2026-12-30 at 390 in day mode: .ws-row kept its
      flex:1 1 0% height (436px) while the record card inside it needed 133px more, so the card ran past the
