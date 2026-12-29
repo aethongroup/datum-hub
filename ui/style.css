@@ -723,6 +723,11 @@ body[data-side] .ws-insp .actions > .btn,body[data-side] .ws-insp .actions > .bt
      thing becomes one column: preview, record, dates. */
   .ws-main{overflow-y:auto}
   .ws-row{flex-direction:column}
+  /* THE PHONE COLUMN GROWS WITH ITS CONTENT. Measured 2026-12-30 at 390 in day mode: .ws-row kept its
+     flex:1 1 0% height (436px) while the record card inside it needed 133px more, so the card ran past the
+     row's own box and the feed's error line - the next thing in the column - landed on top of its Open
+     button. The row takes its content's height on a phone and .ws-main scrolls instead. */
+  .ws-row{flex:0 0 auto}
   .ws-col{flex:none;min-height:56vh}
   .ws-preview{min-height:0}
   .ws-insp{width:100%;flex:none}
