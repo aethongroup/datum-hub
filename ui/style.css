@@ -222,6 +222,13 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
 .viewer-bar{flex:0 0 auto;border-bottom:1px solid var(--line)}
 .viewer-body{flex:1;position:relative;background:var(--viewer-bg);overflow:hidden}
 #program-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+/* AN EMPTY FRAME IS NOT A WHITE SLAB IN A DARK VIEWER. Measured on the merge of 2026-12-30: the frame is
+   created with src="about:blank" and carried a hardcoded #fff, so with nothing open the night viewer drew a
+   white rectangle across its lower half, and in day the same rectangle was invisible against the white panel -
+   which is how it survived. The frame's own page paints its background when a program opens, so the CSS
+   background is only ever seen while it is blank; made transparent it lets the viewer's ground through in
+   both modes. */
+#program-frame[src="about:blank"],#program-frame:not([src]){background:transparent}
 #program-more{display:none}
 .viewer-own{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;text-align:center}
 .own-name{font-size:26px;font-weight:700;letter-spacing:.04em;color:var(--name-ink)}
