@@ -9,6 +9,7 @@ const T = {
     computer: 'Computer', mobile: 'Mobile',
     programs: n => n + (n === 1 ? ' program' : ' programs'),
     foot: 'every program at its newest live build',
+    choose: 'choose a program',
     back: 'Catalogue', close: 'close',
     reading: 'reading the feed', ready: 'feed read', failed: 'cannot read the feed',
     live: 'Live', draft: 'Draft', draftWhy: 'built, not on the company site yet', none: 'Not published yet', unread: 'could not read the feed',
@@ -76,6 +77,7 @@ const T = {
     computer: 'كمبيوتر', mobile: 'موبايل',
     programs: n => n + ' برنامج',
     foot: 'كل برنامج بآخر نسخة لايف',
+    choose: 'اختر برنامج',
     back: 'البرامج', close: 'اقفل',
     reading: 'بيقرا الفيد', ready: 'الفيد اتقرا', failed: 'مش قادر يقرا الفيد',
     live: 'لايف', draft: 'مسودة', draftWhy: 'مبني، لسه مش على موقع الشركة', none: 'لسه متنشرش', unread: 'مش قادر يقرا الفيد',
@@ -213,6 +215,7 @@ function applyLang() {
   setText('info-back-label', L.close);
   if (S.side) setText('side-label', S.side === 'computer' ? L.computer : L.mobile);
   setText('lang-ws', L.lang);
+  setText('ws-ph-title', L.choose);
   // A program can be open while the language changes. The row the hub draws over it is hub chrome, so it has to
   // change with the rest of the hub - otherwise the only word left in the old language is the way out of the
   // program, which is the one word a person needs to read.
@@ -260,7 +263,14 @@ async function loadFeed(force) {
   // fact. When the read is fresh the two are the same moment and nothing changes.
   setFeedState(bad ? 'warn' : 'ok', (bad ? L.failed : L.ready) + ' · ' + fmtTime(res.data.staleAt || res.data.fetchedAt));
   paintCounts();
-  if (S.side) renderCatalogue();
+  if (S.side) {
+    // The first program of this side opens by itself, whenever the feed lands. A workspace that opens
+    // on an empty frame with a full rail beside it is a workspace that looks broken at the one moment
+    // a person is deciding whether it works.
+    const first = sideProducts()[0];
+    if (first && !S.selected) { S.selected = first.id; renderCatalogue(); openProgram(first, urlFor(first, S.side)); }
+    else renderCatalogue();
+  }
 }
 
 function setFeedState(kind, text) {
@@ -572,7 +582,7 @@ function renderInspector(p, side) {
   ].filter(Boolean).join('') : '';
   host.innerHTML = p
     ? card(p, side).replace('</article>', `${rows ? `<div class="irows">${rows}</div>` : ''}</article>`)
-    : `<div class="card"><div class="empty">${esc(L.noneFor)}</div></div>`;
+    : `<div class="card"><div class="empty">${esc(L.choose)}</div></div>`;
   for (const img of host.querySelectorAll('img.icon')) {
     img.addEventListener('error', () => { const w = document.createElement('span'); w.className = 'icon'; img.replaceWith(w); }, { once: true });
   }
