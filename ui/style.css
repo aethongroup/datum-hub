@@ -229,6 +229,14 @@ body.native .choice{aspect-ratio:auto;min-height:190px}
    background is only ever seen while it is blank; made transparent it lets the viewer's ground through in
    both modes. */
 #program-frame[src="about:blank"],#program-frame:not([src]){background:transparent}
+/* THE BOX IS A PANEL IN BOTH MODES, AND AN EMPTY BOX SAYS SO. Measured 2026-12-30 at 390 in day mode: with no
+   page painted the frame was a black slab in the middle of a white page, which reads as broken whichever side
+   the black came from. The frame takes the panel token as its background, so an unloaded frame is a panel and
+   not a hole; the words over it come from #program-state, and the page's own look covers both once it paints. */
+#program-frame{background:var(--panel)}
+.viewer-state{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:24px;font-size:13px;line-height:1.5;color:var(--muted);background:var(--panel);pointer-events:none}
+body[data-theme="day"] .viewer-state{background:#FFFFFF;color:#5A6B85}
 #program-more{display:none}
 .viewer-own{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;text-align:center}
 .own-name{font-size:26px;font-weight:700;letter-spacing:.04em;color:var(--name-ink)}

@@ -13,6 +13,7 @@ const T = {
     reading: 'reading the feed', ready: 'feed read', failed: 'cannot read the feed',
     live: 'Live', draft: 'Draft', draftWhy: 'built, not on the company site yet', none: 'Not published yet', unread: 'could not read the feed',
     feedUnread: 'the feed could not be read - a version is missing here, but the program still opens',
+    opening: 'opening the program\u2019s page', pageNotLoaded: 'the program\u2019s page has not loaded - it may be down, or this connection cannot reach it',
     noBuild: 'nothing published yet', noPhoneBuild: 'no phone build yet', noDesktopBuild: 'no desktop build yet',
     webOnly: 'web build only', webOnlyChip: 'web only', forThisComputer: 'build for this computer', noBuildForThisComputer: 'no build for this computer',
     download: 'download',
@@ -79,6 +80,7 @@ const T = {
     reading: 'بيقرا الفيد', ready: 'الفيد اتقرا', failed: 'مش قادر يقرا الفيد',
     live: 'لايف', draft: 'مسودة', draftWhy: 'مبني، لسه مش على موقع الشركة', none: 'لسه متنشرش', unread: 'مش قادر يقرا الفيد',
     feedUnread: 'الفيد مقروءش - النسخة ناقصة هنا، بس البرنامج بيفتح عادي',
+    opening: 'بيفتح صفحة البرنامج', pageNotLoaded: 'صفحة البرنامج مفتحتش - يا إما واقعة، يا إما الاتصال مش واصلها',
     noBuild: 'لسه مفيش حاجة متنشرة', noPhoneBuild: 'مفيش نسخة موبايل لسه', noDesktopBuild: 'مفيش نسخة كمبيوتر لسه',
     webOnly: 'نسخة ويب بس', webOnlyChip: 'ويب بس', forThisComputer: 'نسخة الكمبيوتر دا', noBuildForThisComputer: 'مفيش نسخة للكمبيوتر دا',
     download: 'تحميل',
@@ -889,6 +891,8 @@ function openProgram(p, url) {
     // It refuses to be framed, so the hub does not show an empty box: it says so and offers the way in.
     frame.classList.add('hidden');
     frame.removeAttribute('src');
+    const st2 = document.getElementById('program-state');
+    if (st2) { st2.classList.add('hidden'); clearTimeout(openProgram._wait); }
     own.classList.remove('hidden');
     own.innerHTML = `<div class="own-name">${esc(p.name)}</div><div class="own-line">${esc(L.opensOwnWindow)}</div>`;
     openBtn.classList.remove('hidden');
@@ -898,7 +902,23 @@ function openProgram(p, url) {
     openBtn.classList.remove('hidden');
     frame.classList.remove('hidden');
     frame.title = p.name;
-    frame.src = url;
+    // AN EMPTY BOX IS NOT A LOOK. Until the program's page paints, the frame says so in words in the hub's own
+    // language - an absence that stays silent reads as a design choice, the same rule the feed's error line
+    // follows. The frame carries a token background so the box is a panel in either mode rather than a hole, and
+    // once the page paints it covers that background with its own look: nothing here paints over a program.
+    const st = document.getElementById('program-state');
+    const showState = (msg) => { if (st) { st.textContent = msg; st.classList.remove('hidden'); } };
+    const hideState = () => { if (st) st.classList.add('hidden'); };
+    frame.onload = hideState;
+    showState(L.opening);
+    // ASK THE HOST BEFORE FRAMING IT. A cross-origin frame fires load for its own error page as readily as for
+    // the program, so a failed navigation would hide this state and leave the browser's error page in the box -
+    // which in a dark-scheme headless render is a black slab on a white page. An opaque no-cors request settles
+    // what the frame cannot: reachable, or not. Reachable and the frame is set; not, the box keeps the words and
+    // stays empty, and nothing here paints over a program that does load.
+    fetch(url, { mode: 'no-cors', cache: 'no-store' })
+      .then(() => { frame.src = url; })
+      .catch(() => { frame.removeAttribute('src'); showState(L.pageNotLoaded); });
   }
   S.program = { id: p.id, name: p.name, url: url };
   // A new program starts with the way out collapsed to one pill on a phone.
@@ -916,6 +936,8 @@ function closeProgram() {
   const frame = document.getElementById('program-frame');
   S.program = null;
   document.getElementById('viewer').classList.add('hidden');
+  const st3 = document.getElementById('program-state');
+  if (st3) { st3.classList.add('hidden'); clearTimeout(openProgram._wait); }
   frame.src = 'about:blank';
   const ph = document.getElementById('ws-placeholder');
   if (ph) ph.classList.remove('hidden');
