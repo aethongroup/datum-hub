@@ -1,5 +1,5 @@
 'use strict';
-const S = { lang: 'en', side: null, feed: null, error: null, installed: {}, busy: {},
+const S = { lang: 'en', side: null, feed: null, error: null, installed: {}, busy: {}, theme: 'night',
   platform: (window.hub && window.hub.platform) || 'desktop' };
 
 const T = {
@@ -174,6 +174,25 @@ const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); return d.
 // A screen this build does not carry must not stop the hub from starting: every label is set through
 // this, and a missing one is a label with nowhere to go, not a crash on load.
 function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+
+// ---- The theme: day or night, remembered, and drawn on <body> so the palette is one attribute.
+// He requires a real light theme and a real dark one in every program, so the hub carries both rather
+// than one palette and a filter.
+function paintTheme() {
+  document.body.dataset.theme = S.theme;
+  // The pill shows what pressing it gives you: a sun while the hub is dark, a moon while it is light.
+  const sun = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>';
+  const moon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/></svg>';
+  for (const id of ['theme-ws', 'theme-info']) {
+    const b = document.getElementById(id);
+    if (b) b.innerHTML = S.theme === 'day' ? moon : sun;
+  }
+}
+function setTheme(next) {
+  S.theme = next === 'day' ? 'day' : 'night';
+  try { localStorage.setItem('hub.theme', S.theme); } catch (e) { /* no storage, this session only */ }
+  paintTheme();
+}
 
 function applyLang() {
   document.documentElement.lang = S.lang;
@@ -986,6 +1005,12 @@ document.addEventListener('keydown', e => {
   if (S.side) backToEntry();
 });
 
+try { S.theme = localStorage.getItem('hub.theme') === 'day' ? 'day' : 'night'; } catch (e) { S.theme = 'night'; }
+paintTheme();
+for (const id of ['theme-ws', 'theme-info']) {
+  const b = document.getElementById(id);
+  if (b) b.addEventListener('click', () => setTheme(S.theme === 'day' ? 'night' : 'day'));
+}
 applyLang();
 // Coming back from a program lands on the card he left, not at the top of the list.
 const RETURN = takeReturn();

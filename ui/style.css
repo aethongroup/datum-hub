@@ -712,3 +712,54 @@ body[data-side] .ws-insp .actions > .btn,body[data-side] .ws-insp .actions > .bt
   .ws-dock{gap:26px;height:56px;padding-bottom:env(safe-area-inset-bottom,0px)}
 }
 
+
+/* ============================================================================
+   THE DAY PALETTE (2026-12-30)
+
+   His standing rule for every program: a real light theme and a real dark one, not one theme and a
+   filter. Until now the hub had one dark palette in :root. Day is the same structure with the ground
+   and the ink swapped, and the surfaces that were white-on-dark become white-on-light with a real edge,
+   because a panel that only changes its alpha disappears on a light ground.
+   ============================================================================ */
+body[data-theme="day"]{
+  --bg:#F2F5FA; --panel:#FFFFFF; --panel-2:#F7F9FD;
+  --line:rgba(12,22,44,.10); --line-strong:rgba(12,22,44,.20);
+  --ink:#0B1226; --muted:#5A6B85; --dim:#8794A8;
+  --live:#0E9B6B; --draft:#B47614; --none:#8794A8;
+  background:var(--bg);
+}
+body[data-theme="day"] .ws-window-bar{background:#FFFFFF;border-bottom-color:var(--line)}
+body[data-theme="day"] .ws-word{color:#0B1226}
+body[data-theme="day"] .ws-tile .well{background:#FFFFFF;box-shadow:inset 0 0 0 1px rgba(12,22,44,.10)}
+body[data-theme="day"] .ws-tile:hover{background:rgba(12,22,44,.04)}
+body[data-theme="day"] .ws-tile[aria-current="true"] .well{box-shadow:inset 0 0 0 1px rgba(12,22,44,.10),0 0 0 2px rgba(14,155,107,.55)}
+body[data-theme="day"] .ws-search{background:#FFFFFF;border-color:var(--line)}
+body[data-theme="day"] .ws-search input{color:var(--ink)}
+body[data-theme="day"] .ws-preview{background:#FFFFFF;border-color:var(--line)}
+body[data-theme="day"] .ws-preview .viewer-bar{background:#FFFFFF;border-bottom-color:var(--line);color:var(--ink)}
+body[data-theme="day"] .ws-preview .viewer-bar .ghost{background:#F4F6FB;border-color:var(--line-strong);color:var(--ink)}
+body[data-theme="day"] .ws-preview .viewer-bar .catalogue-title{color:var(--ink)}
+body[data-theme="day"] .viewer-body{background:#FFFFFF}
+body[data-theme="day"] .ws-placeholder{border-color:var(--line-strong);background:#FFFFFF}
+body[data-theme="day"] .ws-ph-mark{background:#EEF2F9;box-shadow:inset 0 0 0 1px rgba(12,22,44,.08)}
+body[data-theme="day"] .ws-strip{background:#FFFFFF;border-color:var(--line)}
+body[data-theme="day"] .ws-strip .mk s{background:rgba(14,155,107,.28)}
+body[data-theme="day"] .ws-strip .mk.draft s{background:rgba(180,118,20,.26)}
+body[data-theme="day"] .ws-strip .mk.none s{background:rgba(12,22,44,.12)}
+body[data-theme="day"] .ws-insp .card,
+body[data-theme="day"][data-side] .ws-insp .card{background:#FFFFFF;border-color:var(--line)}
+body[data-theme="day"] .ws-dock{background:#FFFFFF;border-top-color:var(--line)}
+body[data-theme="day"] .ws-dock .tab[aria-selected="true"]{color:var(--ink)}
+body[data-theme="day"] .ghost{color:var(--ink);border-color:var(--line-strong)}
+body[data-theme="day"] .ghost:hover{background:rgba(12,22,44,.04)}
+body[data-theme="day"] .bar{background:rgba(255,255,255,.92);border-bottom-color:var(--line)}
+body[data-theme="day"] .info-row{border-bottom-color:var(--line)}
+body[data-theme="day"] .info-rows{border-top-color:var(--line)}
+body[data-theme="day"] .choice{border-bottom-color:var(--line)}
+body[data-theme="day"] .choices .choice:first-child{border-top-color:var(--line)}
+body[data-theme="day"] .ws-feed{color:var(--muted)}
+/* The theme pill in the window bar: a sun in the night palette and a moon in the day one, so the
+   control shows what pressing it gives you rather than what you are in. */
+.ws-theme{margin-inline-start:8px;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.ws-theme svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.ws-feed{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);margin-inline-start:auto}
