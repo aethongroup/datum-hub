@@ -26,7 +26,9 @@ const T = {
     staleWas: 'was', staleGone: 'the program is not there any more - installing again repairs it',
     staleShort: 'not on this machine',
     unknownVer: 'version unreadable', stale: 'was installed, no longer on this machine',
-    computerProgram: 'a computer program - it cannot run on this phone',
+    // On a phone the card sits beside a frame that IS running this program's web build, so the line says which
+    // build does not run here rather than claiming the program cannot run on this phone at all.
+    computerProgram: 'the computer build does not run on this phone',
     computerProgramWeb: 'a computer program',
     openWeb: 'open the live web build',
     openWebPhone: 'open the web build',
@@ -92,7 +94,7 @@ const T = {
     staleWas: 'كان', staleGone: 'البرنامج مش موجود خلاص - التنزيل تاني بيصلّحه',
     staleShort: 'مش على الجهاز',
     unknownVer: 'النسخة مش مقروءة', stale: 'كان متسطب، مش موجود على الجهاز',
-    computerProgram: 'برنامج كمبيوتر - ميقدرش يشتغل على الموبايل',
+    computerProgram: 'نسخة الكمبيوتر مش بتشتغل على الموبايل',
     computerProgramWeb: 'برنامج كمبيوتر',
     openWeb: 'افتح نسخة الويب',
     openWebPhone: 'افتح نسخة الويب',
@@ -926,6 +928,14 @@ function openProgram(p, url) {
     // which in a dark-scheme headless render is a black slab on a white page. An opaque no-cors request settles
     // what the frame cannot: reachable, or not. Reachable and the frame is set; not, the box keeps the words and
     // stays empty, and nothing here paints over a program that does load.
+    // THREE DECISIONS, ONE BLACK PANEL - read this before adding another check here. On 2026-12-30 the policy in
+    // index.html allowed frame-src https: but named only 'self' and the feed's two hosts in connect-src, so this
+    // probe was refused for every program while the frame it guards was allowed; the catch below then emptied the
+    // frame; and emptying it loads about:blank, whose load fired frame.onload and hid the sentence the catch had
+    // just written. Each link is small and defensible alone. Together they made the box silent - no words, no
+    // program - for all fourteen programs, in both modes, on both sides. A new host check needs all three: the
+    // policy covers what it fetches, the failure path keeps its words, and no load handler stays armed on a frame
+    // that is not loading the program.
     fetch(url, { mode: 'no-cors', cache: 'no-store' })
       .then(() => { frame.src = url; })
       .catch(() => {
