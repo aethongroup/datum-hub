@@ -928,7 +928,14 @@ function openProgram(p, url) {
     // stays empty, and nothing here paints over a program that does load.
     fetch(url, { mode: 'no-cors', cache: 'no-store' })
       .then(() => { frame.src = url; })
-      .catch(() => { frame.removeAttribute('src'); showState(L.pageNotLoaded); });
+      .catch(() => {
+        // Removing src loads about:blank in the frame, and that load fires frame.onload, which would hide the
+        // sentence that explains the empty box one tick after it was written. The check failed, so the frame's
+        // own load says nothing about the program: drop the handler before the box is emptied.
+        frame.onload = null;
+        frame.removeAttribute('src');
+        showState(L.pageNotLoaded);
+      });
   }
   S.program = { id: p.id, name: p.name, url: url };
   // A new program starts with the way out collapsed to one pill on a phone.

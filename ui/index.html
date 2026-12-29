@@ -6,7 +6,11 @@
      @media rule keyed to the real width - the single-column computer catalogue at 520px and below -
      never matched, and a phone got a squeezed three-column grid instead of the one-column one. -->
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src https:" />
+<!-- connect-src has to cover https as a whole, not just the feed's two hosts: before the hub frames a program it
+     asks that program's host whether it answers (openProgram), and a connect-src that did not name the program
+     host refused that check for every program - so the hub showed an empty box for all of them. frame-src already
+     allows any https program; connect-src now names the same set. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https:; frame-src https:" />
 <title>DATUM</title>
 <link rel="stylesheet" href="style.css" />
 </head>
