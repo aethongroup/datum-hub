@@ -763,3 +763,46 @@ body[data-theme="day"] .ws-feed{color:var(--muted)}
 .ws-theme{margin-inline-start:8px;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .ws-theme svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
 .ws-feed{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);margin-inline-start:auto}
+
+/* ---- THE INK THE OLDER SCREENS PAINTED BY HAND.
+   The palette swap cannot reach a colour written as a literal, and six of the screens that predate the
+   workspace still carry one: the wordmark, the entry question, the catalogue title, the version number
+   inside a card, the app-info rows, the program's own name, and the button faces. On a white surface
+   they were white on white - measured on the day screenshots at 00:36, where the inspector's version
+   line and the strip's platform word were the two that read as missing rather than as faint.
+   These are real colours, not alphas: a 0.9 alpha of white on #FFFFFF is still #FFFFFF.
+   Contrast on white: #0B1226 17.6:1, #17233C 14.1:1, #2A3A52 10.9:1, #5A6B85 5.6:1, #41506A 8.4:1 -
+   all of them legible at 390 as well as 1440, which is the width these were checked at. */
+body[data-theme="day"] .brand-word{color:#0B1226}
+body[data-theme="day"] #entry-q{color:#0B1226}
+body[data-theme="day"] .choice svg{stroke:#41506A}
+body[data-theme="day"] .catalogue-title{color:#0B1226}
+body[data-theme="day"] .ver b{color:#17233C}
+body[data-theme="day"] .card .name{color:#0B1226}
+body[data-theme="day"] .btn{color:#0B1226;background:#EEF2F9;border-color:var(--line-strong)}
+body[data-theme="day"] .btn:hover{background:#E4EAF4}
+body[data-theme="day"] .btn.sub{color:#2A3A52}
+body[data-theme="day"] .info-name{color:#0B1226}
+body[data-theme="day"] .info-v{color:#0B1226}
+body[data-theme="day"] .own-name{color:#0B1226}
+body[data-theme="day"] .info-note{color:#5A6B85}
+body[data-theme="day"] .up-line{color:#0B1226}
+body[data-theme="day"] .up-note{color:#5A6B85}
+body[data-theme="day"] .up{background:#FFFFFF;border-color:var(--line)}
+body[data-theme="day"] .offline-line{color:#5A6B85;border-left-color:var(--line-strong)}
+body[data-theme="day"] .ws-strip .mk i{color:#0B1226}
+body[data-theme="day"] .ws-strip .mk em{color:#5A6B85}
+body[data-theme="day"] .ws-strip .head{color:#5A6B85}
+body[data-theme="day"] .ws-strip .head b{color:#0B1226}
+body[data-theme="day"] .ws-insp .ver{color:#5A6B85}
+body[data-theme="day"] .ws-insp .ver b{color:#17233C}
+body[data-theme="day"] .ws-insp .name{color:#0B1226}
+body[data-theme="day"] .ws-insp .irow{color:#5A6B85}
+body[data-theme="day"] .ws-insp .irow b{color:#17233C}
+body[data-theme="day"] .crumb b{color:#0B1226}
+body[data-theme="day"] .crumb span{color:#5A6B85}
+body[data-theme="day"] .ws-dock .tab{color:#5A6B85}
+body[data-theme="day"] .ws-dock .tab[aria-selected="true"]{color:#0B1226}
+body[data-theme="day"] .ws-tile{color:#5A6B85}
+body[data-theme="day"] .ws-tile[aria-current="true"]{color:#0B1226}
+body[data-theme="day"] .ws-tile b{color:inherit}
