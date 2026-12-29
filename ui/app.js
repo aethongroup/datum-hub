@@ -9,7 +9,7 @@ const T = {
     computer: 'Computer', mobile: 'Mobile',
     programs: n => n + (n === 1 ? ' program' : ' programs'),
     foot: 'every program at its newest live build',
-    back: 'Catalogue',
+    back: 'Catalogue', close: 'close',
     reading: 'reading the feed', ready: 'feed read', failed: 'cannot read the feed',
     live: 'Live', draft: 'Draft', draftWhy: 'built, not on the company site yet', none: 'Not published yet', unread: 'could not read the feed',
     feedUnread: 'the feed could not be read - a version is missing here, but the program still opens',
@@ -74,7 +74,7 @@ const T = {
     computer: 'كمبيوتر', mobile: 'موبايل',
     programs: n => n + ' برنامج',
     foot: 'كل برنامج بآخر نسخة لايف',
-    back: 'البرامج',
+    back: 'البرامج', close: 'اقفل',
     reading: 'بيقرا الفيد', ready: 'الفيد اتقرا', failed: 'مش قادر يقرا الفيد',
     live: 'لايف', draft: 'مسودة', draftWhy: 'مبني، لسه مش على موقع الشركة', none: 'لسه متنشرش', unread: 'مش قادر يقرا الفيد',
     feedUnread: 'الفيد مقروءش - النسخة ناقصة هنا، بس البرنامج بيفتح عادي',
@@ -171,26 +171,31 @@ const monogram = name => name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCa
 const fmtDate = iso => { if (!iso) return ''; const d = new Date(iso); return d.toISOString().slice(0, 10); };
 const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
 
+// A screen this build does not carry must not stop the hub from starting: every label is set through
+// this, and a missing one is a label with nowhere to go, not a crash on load.
+function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+
 function applyLang() {
   document.documentElement.lang = S.lang;
   document.documentElement.dir = t().dir;
   const L = t();
-  document.getElementById('entry-q').textContent = L.q;
-  document.getElementById('pick-computer-label').textContent = L.computer;
-  document.getElementById('pick-mobile-label').textContent = L.mobile;
-  document.getElementById('entry-foot').textContent = L.foot;
-  document.getElementById('back-label').textContent = L.back;
-  document.getElementById('lang').textContent = L.lang;
-  document.getElementById('info-label').textContent = L.appInfo;
-  document.getElementById('info-title').textContent = L.appInfo;
-  document.getElementById('info-back-label').textContent = L.back;
-  if (S.side) document.getElementById('side-label').textContent = S.side === 'computer' ? L.computer : L.mobile;
+  setText('entry-q', L.q);
+  setText('pick-computer-label', L.computer);
+  setText('pick-mobile-label', L.mobile);
+  setText('entry-foot', L.foot);
+  setText('back-label', L.back);
+  setText('lang', L.lang);
+  setText('info-label', L.appInfo);
+  setText('info-title', L.appInfo);
+  setText('info-back-label', L.close);
+  if (S.side) setText('side-label', S.side === 'computer' ? L.computer : L.mobile);
+  setText('lang-ws', L.lang);
   // A program can be open while the language changes. The row the hub draws over it is hub chrome, so it has to
   // change with the rest of the hub - otherwise the only word left in the old language is the way out of the
   // program, which is the one word a person needs to read.
   if (S.program) {
-    document.getElementById('program-back-label').textContent = L.back;
-    document.getElementById('program-open-label').textContent = L.openIt;
+    setText('program-back-label', L.close);
+    setText('program-open-label', L.openIt);
     const own = document.getElementById('program-own');
     if (own && !own.classList.contains('hidden')) {
       own.innerHTML = `<div class="own-name">${esc(S.program.name || '')}</div><div class="own-line">${esc(L.opensOwnWindow)}</div>`;
@@ -203,16 +208,16 @@ function applyLang() {
 function paintCounts() {
   const L = t();
   if (!S.feed) {
-    document.getElementById('count-computer').textContent = '';
-    document.getElementById('count-mobile').textContent = '';
+    setText('count-computer', '');
+    setText('count-mobile', '');
     return;
   }
   // The number under each side counts the cards that side draws, from the same list the grid renders.
   // It used to count the products with a build for that side, which said "11 programs" above a grid of
   // fourteen - a number next to a grid reads as a count of the grid, so it is one now.
   const list = sideProducts();
-  document.getElementById('count-computer').textContent = L.programs(list.length);
-  document.getElementById('count-mobile').textContent = L.programs(list.length);
+  setText('count-computer', L.programs(list.length));
+  setText('count-mobile', L.programs(list.length));
 }
 
 async function loadFeed(force) {
@@ -237,8 +242,8 @@ async function loadFeed(force) {
 
 function setFeedState(kind, text) {
   const dot = document.getElementById('feed-dot');
-  dot.className = 'dot' + (kind ? ' ' + kind : '');
-  document.getElementById('feed-text').textContent = text;
+  if (dot) dot.className = 'dot' + (kind ? ' ' + kind : '');
+  setText('feed-text', text);
 }
 
 // A feed that came back with a source missing cannot say a program is not published: absence of data
@@ -450,7 +455,15 @@ function card(p, side) {
   </article>`;
 }
 
-// One list for both the grid and the count beside it, so they cannot disagree.
+// What a tap on a program opens: its live web build when the feed has one, otherwise the newest build
+// of this side - which is what the card's own Open button does, so the rail cannot disagree with it.
+function urlFor(p, side) {
+  if (p.web) return p.web;
+  const b = side === 'mobile' ? p.mobile : p.desktop;
+  return (b && b.url) || '';
+}
+
+// One list for both the rail and the count beside it, so they cannot disagree.
 function sideProducts() {
   if (!S.feed) return [];
   // What he can use comes first: a draft keeps its place at the end rather than on the first screen.
@@ -459,45 +472,105 @@ function sideProducts() {
   return list.filter(p => !draft(p)).concat(list.filter(draft));
 }
 
+// ---- The workspace: the four regions of direction 4, drawn from the same feed the catalogue drew.
+// The rail is every program on this side; the inspector is the chosen one's record, in the same card
+// the catalogue used; the strip is the feed's own dates, newest last. Nothing here is typed in.
 function renderCatalogue() {
   const L = t();
   const side = S.side;
   const products = sideProducts();
-  const grid = document.getElementById('grid');
-  // The drafts keep their own band under a quiet rule, so the first rows are what he can install
-  // and the rest reads as deliberate rather than as a list that happens to wrap there.
-  const isDraft = p => statusOf(p).key === 'draft';
-  const ready = products.filter(p => !isDraft(p)).map(p => card(p, side));
-  const drafts = products.filter(isDraft).map(p => card(p, side));
-  const divider = ready.length && drafts.length ? `<div class="grid-divider"><span>${esc(L.inProgress)}</span></div>` : '';
-  // The limit he can see: while the device is offline the catalogue says so, in the hub's own voice,
-  // and says what still works. It sits above the cards rather than inside them.
-  // The limit he can see, said once above the cards: offline, or a feed that came back short. A card
-  // with no version then stays quiet rather than claiming the program is not published, and this line
-  // is where the reason lives - one sentence for the list, not the same sentence fourteen times.
+  const find = document.getElementById('ws-find');
+  const q = (find && find.value || '').trim().toLowerCase();
+  const shown = q ? products.filter(p => p.name.toLowerCase().includes(q)) : products;
+
+  const rail = document.getElementById('rail');
+  if (rail) {
+    rail.innerHTML = shown.map(p => {
+      const st = statusOf(p);
+      const icon = p.icon ? `<img src="${esc(p.icon)}" alt="" />` : '';
+      const dot = st.cls ? `<span class="st ${esc(st.cls)}"></span>` : '';
+      return `<button class="ws-tile" type="button" data-id="${p.id}" aria-current="${S.selected === p.id ? 'true' : 'false'}"
+        title="${esc(p.name)}"><span class="well">${icon}</span><b>${esc(p.name)}</b>${dot}</button>`;
+    }).join('') || `<p class="small">${esc(L.noneFor)}</p>`;
+    for (const img of rail.querySelectorAll('.well img')) {
+      img.addEventListener('error', () => { const w = document.createElement('span'); img.replaceWith(w); }, { once: true });
+    }
+  }
+
+  // The note above the workspace, said once: offline, a feed that came back short, or a phone lane
+  // being read on a computer. A fact about the page, not fourteen times inside fourteen rows.
   const note = document.getElementById('feednote');
   if (note) {
     const off = typeof navigator !== 'undefined' && navigator.onLine === false;
     const short = !off && feedIncomplete();
     const oldFeed = S.feed && S.feed.staleAt ? L.staleFeed(fmtTime(S.feed.staleAt)) : '';
-    // One fact about the page, said once, above the list. "This is the phone lane and you are on a
-    // computer" used to be repeated inside every row; it is a fact about the page, so it lives here.
     const phoneFromDesk = side === 'mobile' && !onAPhone() ? L.phoneBuildHere : '';
     const text = off ? L.offline : (oldFeed || (short ? L.feedUnread : '') || phoneFromDesk);
     note.textContent = text;
     note.classList.toggle('hidden', !text);
   }
-  grid.innerHTML = (ready.join('') + divider + drafts.join('')) || `<p class="small">${esc(L.noneFor)}</p>`;
-  // If a mark cannot be read, the card keeps its name and drops the picture. It never
-  // substitutes initials, because a made-up badge next to a real name reads as sloppy.
-  for (const img of grid.querySelectorAll('img.icon')) {
-    img.addEventListener('error', () => {
-      // Keep the well. A mark that cannot be read costs the picture, not the line it sits on.
-      const well = document.createElement('span');
-      well.className = 'icon';
-      img.replaceWith(well);
-    }, { once: true });
+
+  const chosen = products.find(p => p.id === S.selected) || null;
+  renderInspector(chosen, side);
+  renderStrip(chosen, products, side);
+  renderCrumb(chosen, side, products.length);
+}
+
+function renderCrumb(p, side, count) {
+  const L = t();
+  const title = document.getElementById('ws-title');
+  const sub = document.getElementById('ws-sub');
+  if (!title) return;
+  title.textContent = side === 'computer' ? L.computer : L.mobile;
+  sub.textContent = L.programs(count);
+}
+
+function renderInspector(p, side) {
+  const host = document.getElementById('ws-insp');
+  if (!host) return;
+  const L = t();
+  const rows = p ? [
+    p.desktop ? `<div class="irow"><span>${esc(L.computer)}</span><b class="num">${esc(p.desktop.version)}</b></div>` : '',
+    p.mobile ? `<div class="irow"><span>${esc(L.mobile)}</span><b class="num">${esc(p.mobile.version)}</b></div>` : '',
+    p.web ? `<div class="irow"><span>${esc(L.web)}</span><b>${esc(L.live)}</b></div>` : ''
+  ].filter(Boolean).join('') : '';
+  host.innerHTML = p
+    ? card(p, side).replace('</article>', `${rows ? `<div class="irows">${rows}</div>` : ''}</article>`)
+    : `<div class="card"><div class="empty">${esc(L.noneFor)}</div></div>`;
+  for (const img of host.querySelectorAll('img.icon')) {
+    img.addEventListener('error', () => { const w = document.createElement('span'); w.className = 'icon'; img.replaceWith(w); }, { once: true });
   }
+}
+
+// The strip is the feed's record of when things landed. A chosen program shows its own builds; with
+// nothing chosen it shows the fleet's newest, which is what the hub is for: what changed, and when.
+function renderStrip(chosen, products, side) {
+  const host = document.getElementById('ws-timeline');
+  if (!host) return;
+  const L = t();
+  const rows = [];
+  if (chosen) {
+    for (const plat of ['desktop', 'mobile']) {
+      const b = chosen[plat];
+      if (b) rows.push({ label: b.version, date: b.published_at, cls: statusOf(chosen).cls, plat });
+    }
+    if (chosen.web) rows.push({ label: L.web, date: '', cls: 'none', plat: 'web' });
+  } else {
+    for (const p of products) {
+      if (!p.newest) continue;
+      rows.push({ label: p.name, date: p.newest.published_at, cls: statusOf(p).cls });
+    }
+  }
+  rows.sort((a, b) => String(a.date || '') < String(b.date || '') ? -1 : 1);
+  const shown = rows.slice(-7);
+  const head = chosen
+    ? `<div class="head"><b>${esc(chosen.name)}</b><span>${esc(L.build)}</span></div>`
+    : `<div class="head"><b>${esc(L.inProgress)}</b><span>${esc(L.foot)}</span></div>`;
+  const marks = shown.map(r => {
+    const day = r.date ? fmtDate(r.date) : '';
+    return `<div class="mk ${esc(r.cls || '')}" title="${esc((r.label || '') + ' ' + day)}"><i>${esc(r.label || '')}</i><s style="height:${r.date ? 100 : 34}%"></s><em>${esc(day)}</em></div>`;
+  }).join('');
+  host.innerHTML = head + `<div class="track">${marks || `<span class="small">${esc(L.noneFor)}</span>`}</div>`;
 }
 
 async function probeAll() {
@@ -512,14 +585,21 @@ function enter(side) {
   // the choice turns the device so the layout is the one he picked.
   document.body.dataset.side = side;
   if (window.hub && window.hub.setSide) window.hub.setSide(side);
-  document.getElementById('side-label').textContent = side === 'computer' ? t().computer : t().mobile;
+  setText('side-label', side === 'computer' ? t().computer : t().mobile);
   document.getElementById('entry').classList.add('hidden');
-  document.getElementById('catalogue').classList.remove('hidden');
-  if (S.feed) { renderCatalogue(); probeAll().then(renderCatalogue); }
+  document.getElementById('workspace').classList.remove('hidden');
+  if (S.feed) {
+    // The workspace opens on something rather than on an empty preview: the first program of this side.
+    const first = sideProducts()[0];
+    if (first && !S.selected) S.selected = first.id;
+    renderCatalogue();
+    probeAll().then(renderCatalogue);
+    if (first) openProgram(first, urlFor(first, side));
+  }
   // The hub came back to the front: a program may have been installed, updated or removed behind it. Ask the
   // machine again rather than redrawing what was true when the window was last looked at.
   if (window.hub && window.hub.onFocus) {
-    window.hub.onFocus(() => { if (S.feed && !document.getElementById('catalogue').classList.contains('hidden')) probeAll().then(renderCatalogue); });
+    window.hub.onFocus(() => { if (S.feed && !document.getElementById('workspace').classList.contains('hidden')) probeAll().then(renderCatalogue); });
   }
 }
 
@@ -527,7 +607,7 @@ function backToEntry() {
   S.side = null;
   delete document.body.dataset.side;
   if (window.hub && window.hub.setSide) window.hub.setSide('entry');
-  document.getElementById('catalogue').classList.add('hidden');
+  document.getElementById('workspace').classList.add('hidden');
   document.getElementById('entry').classList.remove('hidden');
 }
 
@@ -687,7 +767,7 @@ async function showInfo() {
   const L = t();
   const body = document.getElementById('info-body');
   body.innerHTML = `<div class="info-wait">${esc(L.reading)}</div>`;
-  document.getElementById('catalogue').classList.add('hidden');
+  document.getElementById('workspace').classList.add('hidden');
   document.getElementById('appinfo').classList.remove('hidden');
   const own = window.hub.appInfo ? await window.hub.appInfo() : {};
   const hub = (S.feed && S.feed.hub) || {};
@@ -756,7 +836,7 @@ async function showInfo() {
 
 function hideInfo() {
   document.getElementById('appinfo').classList.add('hidden');
-  document.getElementById('catalogue').classList.remove('hidden');
+  document.getElementById('workspace').classList.remove('hidden');
 }
 
 // ---- Opening a program: it runs inside the hub, under a bar the hub draws itself, so the way out is
@@ -765,7 +845,7 @@ function openProgram(p, url) {
   if (!url) return;
   const L = t();
   document.getElementById('program-name').textContent = p.name;
-  document.getElementById('program-back-label').textContent = L.back;
+  document.getElementById('program-back-label').textContent = L.close;
   document.getElementById('program-open-label').textContent = L.openIt;
   const frame = document.getElementById('program-frame');
   const own = document.getElementById('program-own');
@@ -790,8 +870,12 @@ function openProgram(p, url) {
   // A new program starts with the way out collapsed to one pill on a phone.
   const vbar = document.querySelector('.viewer-bar');
   if (vbar) { vbar.classList.remove('open-actions'); const mb = document.getElementById('program-more'); if (mb) mb.setAttribute('aria-expanded', 'false'); }
-  document.getElementById('catalogue').classList.add('hidden');
+  S.selected = p.id;
   document.getElementById('viewer').classList.remove('hidden');
+  const ph = document.getElementById('ws-placeholder');
+  if (ph) ph.classList.add('hidden');
+  renderCrumb(p, S.side, sideProducts().length);
+  renderInspector(p, S.side);
 }
 
 function closeProgram() {
@@ -799,7 +883,8 @@ function closeProgram() {
   S.program = null;
   document.getElementById('viewer').classList.add('hidden');
   frame.src = 'about:blank';
-  document.getElementById('catalogue').classList.remove('hidden');
+  const ph = document.getElementById('ws-placeholder');
+  if (ph) ph.classList.remove('hidden');
 }
 
 function takeReturn() {
@@ -813,8 +898,8 @@ function takeReturn() {
 
 document.getElementById('pick-computer').addEventListener('click', () => enter('computer'));
 document.getElementById('pick-mobile').addEventListener('click', () => enter('mobile'));
-document.getElementById('back').addEventListener('click', backToEntry);
-document.getElementById('info').addEventListener('click', showInfo);
+const backBtn = document.getElementById('back'); if (backBtn) backBtn.addEventListener('click', backToEntry);
+const infoBtn = document.getElementById('info'); if (infoBtn) infoBtn.addEventListener('click', showInfo);
 document.getElementById('program-back').addEventListener('click', closeProgram);
 // The phone's single pill: tap to reveal the two actions, and collapse again as soon as one is taken.
 document.getElementById('program-more').addEventListener('click', () => {
@@ -825,12 +910,14 @@ document.getElementById('program-more').addEventListener('click', () => {
 document.getElementById('program-open').addEventListener('click', ev => {
   const url = ev.currentTarget.dataset.url;
   if (!url) return;
-  try { localStorage.setItem('hub.return', JSON.stringify({ side: S.side, scroll: document.getElementById('grid').scrollTop })); } catch (e) { /* no storage, still opens */ }
+  try { localStorage.setItem('hub.return', JSON.stringify({ side: S.side, scroll: document.getElementById('rail').scrollLeft })); } catch (e) { /* no storage, still opens */ }
   window.location.href = url;
 });
 document.getElementById('info-back').addEventListener('click', hideInfo);
-document.getElementById('lang').addEventListener('click', () => { S.lang = S.lang === 'en' ? 'ar' : 'en'; applyLang(); });
-document.getElementById('lang-cat').addEventListener('click', () => { S.lang = S.lang === 'en' ? 'ar' : 'en'; applyLang(); });
+const langBtn = document.getElementById('lang'); if (langBtn) langBtn.addEventListener('click', () => { S.lang = S.lang === 'en' ? 'ar' : 'en'; applyLang(); });
+
+const langWs = document.getElementById('lang-ws'); if (langWs) langWs.addEventListener('click', () => { S.lang = S.lang === 'en' ? 'ar' : 'en'; applyLang(); });
+const wsFind = document.getElementById('ws-find'); if (wsFind) wsFind.addEventListener('input', () => { if (S.feed) renderCatalogue(); });
 
 // ---- The tab bar is how the hub moves: the two catalogues and what this program is. It replaces the
 // back pill and the lone i that used to sit in the header, so the header keeps one name and one action.
@@ -852,7 +939,14 @@ function goTab(which) {
 for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => goTab(b.dataset.tab));
 paintTabs();
 
-document.getElementById('grid').addEventListener('click', async ev => {
+document.getElementById('workspace').addEventListener('click', async ev => {
+  // A tile in the rail chooses the program; the card in the inspector carries the actions.
+  const tile = ev.target.closest('.ws-tile');
+  if (tile) {
+    const p = S.feed.products.find(x => x.id === tile.dataset.id);
+    if (p) { openProgram(p, urlFor(p, S.side)); renderCatalogue(); }
+    return;
+  }
   const btn = ev.target.closest('button[data-act]');
   if (!btn) return;
   const { act, id, plat, url } = btn.dataset;
@@ -895,7 +989,7 @@ document.addEventListener('keydown', e => {
 applyLang();
 // Coming back from a program lands on the card he left, not at the top of the list.
 const RETURN = takeReturn();
-loadFeed(true).then(() => { if (RETURN) { enter(RETURN.side); document.getElementById('grid').scrollTop = RETURN.scroll || 0; } });
+loadFeed(true).then(() => { if (RETURN) { enter(RETURN.side); const rl = document.getElementById('rail'); if (rl) rl.scrollLeft = RETURN.scroll || 0; } });
 // The catalogue is never a snapshot: it re-reads the feed while it is open, so a build
 // published a minute ago is already on screen without pressing anything.
 setInterval(() => { if (S.side) loadFeed(false); }, 60 * 1000);
