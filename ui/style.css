@@ -610,6 +610,17 @@ body[data-side] .card:first-child .btn.sub{font-size:12px}
   width:var(--ws);max-width:100%;height:100%;display:flex;flex-direction:column;
   background:var(--bg);border-inline:1px solid var(--line);
 }
+/* A PROGRAM NEEDS ROOM (2026-12-30). 560px is the app's own width and it is right for the hub's screens: the rail,
+   the crumb, the catalogue rows, the record card. A program is not one of those screens. Measured on
+   ident-web.pages.dev at 03:07: its tab row is 632px wide and it clips its own layout below a 640px viewport, so
+   the 332px the column left beside the inspector cut "Dashboard" to "Dashboa" and put the right edge of every
+   control outside the frame. The workspace - the rail, the program and its record column - widens to hold a 640px program
+   beside a 190px record column: 880px, never wider than the desk it sits on. The entry screen keeps the column,
+   because that screen is the app's own.
+   On a phone the window is the screen, so the frame already has the full content width and nothing here applies. */
+@media (min-width:900px){
+  body[data-side] .ws-frame{width:min(calc(100vw - 64px),880px)}
+}
 .ws-window-bar{flex:none;display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-bottom:1px solid var(--line)}
 .ws-window-bar .dots{display:flex;gap:6px}
 .ws-window-bar .dots i{width:9px;height:9px;border-radius:50%;background:#FF5F57;display:block}
